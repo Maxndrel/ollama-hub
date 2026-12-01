@@ -72,7 +72,7 @@ export async function apiGet<T>(
     const code = parsed.success ? parsed.data.error.code : "http_error";
     const message = parsed.success
       ? parsed.data.error.message
-      : `Request failed (${response.status})`;
+      : `Request failed (${String(response.status)})`;
     if (response.status === 401 && tokenOverride === undefined) {
       clearToken();
       onUnauthorized();
@@ -82,4 +82,63 @@ export async function apiGet<T>(
 
   const data: unknown = await response.json();
   return schema.parse(data);
+}
+
+export function authHeaders(json = false): Headers {
+  const headers = new Headers();
+  const token = getToken();
+  if (token !== null) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+  if (json) {
+    headers.set("Content-Type", "application/json");
+  }
+  return headers;
+}
+
+/** fetch that throws ApiError on any non-2xx and handles the global 401 logout. */
+export async function rawFetch(path: string, init: RequestInit): Promise<Response> {
+  let response: Response;
+  try {
+    response = await fetch(path, init);
+  } catch (caught) {
+    if (caught instanceof DOMException && caught.name === "AbortError") {
+      throw caught;
+    }
+    throw new ApiError(0, "network_error", "Cannot reach the gateway.");
+  }
+
+  if (!response.ok) {
+    const body: unknown = await response.json().catch(() => null);
+    const parsed = errorEnvelope.safeParse(body);
+    const code = parsed.success ? parsed.data.error.code : "http_error";
+    const message = parsed.success
+      ? parsed.data.error.message
+      : `Request failed (${String(response.status)})`;
+    if (response.status === 401) {
+      clearToken();
+      onUnauthorized();
+    }
+    throw new ApiError(response.status, code, message);
+  }
+  return response;
+}
+
+export async function apiJson<T>(
+  method: "POST" | "PATCH",
+  path: string,
+  body: unknown,
+  schema: z.ZodType<T>,
+): Promise<T> {
+  const response = await rawFetch(path, {
+    method,
+    headers: authHeaders(true),
+    body: JSON.stringify(body),
+  });
+  const data: unknown = await response.json();
+  return schema.parse(data);
+}
+
+export async function apiDelete(path: string): Promise<void> {
+  await rawFetch(path, { method: "DELETE", headers: authHeaders() });
 }

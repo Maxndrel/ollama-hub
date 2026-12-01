@@ -1,3 +1,5 @@
+import { Buffer } from "node:buffer";
+import { stdout } from "node:process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { crc32, deflateSync } from "node:zlib";
 
@@ -47,4 +49,4 @@ mkdirSync("public/icons", { recursive: true });
 writeFileSync("public/icons/icon-192.png", makePng(192));
 writeFileSync("public/icons/icon-512.png", makePng(512));
 writeFileSync("public/icons/icon-maskable-512.png", makePng(512));
-console.log("icons written to public/icons");
+stdout.write("icons written to public/icons\n");

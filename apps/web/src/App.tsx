@@ -1,6 +1,7 @@
 import { Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { Layout } from "./components/Layout";
 import { useAuth } from "./lib/auth";
+import { Chat } from "./pages/Chat";
 import { Home } from "./pages/Home";
 import { Login } from "./pages/Login";
 import { Placeholder } from "./pages/Placeholder";
@@ -17,7 +18,7 @@ export function App(): React.ReactNode {
       <Route element={<RequireAuth />}>
         <Route element={<Layout />}>
           <Route index element={<Home />} />
-          <Route path="chat" element={<Placeholder title="Chat" note="Built in Step 8." />} />
+          <Route path="chat/:conversationId?" element={<Chat />} />
           <Route path="models" element={<Placeholder title="Models" note="Built in Step 9." />} />
           <Route path="agents" element={<Placeholder title="Agents" note="Built in Step 11." />} />
           <Route path="settings" element={<Placeholder title="Settings" note="Not built yet." />} />
