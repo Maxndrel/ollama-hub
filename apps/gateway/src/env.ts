@@ -1,8 +1,44 @@
+import { localhostUrlSchema } from "@hub/shared";
 import { z } from "zod";
 
-const gatewayEnvSchema = z.object({
-  GATEWAY_PORT: z.coerce.number().int().min(1).max(65535).default(8787),
-});
+const DEFAULT_CORS_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173";
+
+const originListSchema = z
+  .string()
+  .transform((value) =>
+    value
+      .split(",")
+      .map((origin) => origin.trim().replace(/\/+$/, ""))
+      .filter((origin) => origin.length > 0),
+  )
+  .pipe(z.array(z.string().url()));
+
+const gatewayEnvSchema = z
+  .object({
+    GATEWAY_PORT: z.coerce.number().int().min(1).max(65535).default(8787),
+    DB_PATH: z.string().min(1).default("./data/hub.db"),
+    OLLAMA_URL: localhostUrlSchema.default("http://127.0.0.1:11434"),
+    OLLAMA_TIMEOUT_MS: z.coerce.number().int().min(1000).max(600_000).default(15_000),
+    AUTH_TOKEN: z.preprocess(
+      (value) => (value === "" ? undefined : value),
+      z.string().min(16, "must be at least 16 characters").optional(),
+    ),
+    LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
+    CORS_ORIGINS: originListSchema.default(DEFAULT_CORS_ORIGINS),
+    DEFAULT_MODEL: z.string().min(1).default("qwen3:1.7b"),
+    /** Must match the context length Ollama runs with: changing it forces a model reload. */
+    NUM_CTX: z.coerce.number().int().min(512).max(131_072).default(4096),
+    REPLY_RESERVE: z.coerce.number().int().min(0).default(1024),
+    QUEUE_MAX: z.coerce.number().int().min(0).max(1000).default(16),
+    JOB_TIMEOUT_MS: z.coerce.number().int().min(1000).max(3_600_000).default(300_000),
+    MAX_BODY_BYTES: z.coerce.number().int().min(1024).max(10_000_000).default(65_536),
+    CHAT_RATE_BURST: z.coerce.number().int().min(1).max(1000).default(20),
+    CHAT_RATE_PER_MINUTE: z.coerce.number().min(1).max(100_000).default(30),
+  })
+  .refine((env) => env.REPLY_RESERVE < env.NUM_CTX, {
+    message: "REPLY_RESERVE must be smaller than NUM_CTX",
+    path: ["REPLY_RESERVE"],
+  });
 
 export type GatewayEnv = z.infer<typeof gatewayEnvSchema>;
 
@@ -10,9 +46,20 @@ export class EnvValidationError extends Error {
   public readonly issues: z.ZodIssue[];
 
   public constructor(issues: z.ZodIssue[]) {
-    super(`Invalid gateway environment: ${issues.map((issue) => issue.message).join("; ")}`);
+    super(
+      `Invalid gateway environment: ${issues
+        .map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`)
+        .join("; ")}`,
+    );
     this.name = "EnvValidationError";
     this.issues = issues;
+  }
+}
+
+export class ConfigError extends Error {
+  public constructor(message: string) {
+    super(message);
+    this.name = "ConfigError";
   }
 }
 
@@ -22,4 +69,12 @@ export function parseGatewayEnv(rawEnv: Record<string, string | undefined>): Gat
     throw new EnvValidationError(result.error.issues);
   }
   return result.data;
+}
+
+/** The server refuses to start without a token; tests may build the app without one. */
+export function requireAuthToken(env: GatewayEnv): string {
+  if (env.AUTH_TOKEN === undefined) {
+    throw new ConfigError("AUTH_TOKEN is not set. Generate one with: openssl rand -hex 32");
+  }
+  return env.AUTH_TOKEN;
 }

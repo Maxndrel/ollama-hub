@@ -11,6 +11,7 @@ export default tseslint.config(
       ".agents/**",
       "eslint.config.mjs",
       "vitest.config.ts",
+      "**/drizzle.config.ts",
     ],
   },
   js.configs.recommended,

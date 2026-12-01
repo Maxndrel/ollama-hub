@@ -1,1 +1,25 @@
 export const CORE_VERSION = "0.1.0";
+
+export { EntityNotFoundError, HubError, StorageError, ValidationError } from "./errors.js";
+
+export {
+  type ConversationRepo,
+  type ListConversationsOptions,
+  type ListMessagesOptions,
+  type ListNodesOptions,
+  type MessageRepo,
+  type NodeRepo,
+  type Storage,
+} from "./repositories.js";
+
+export * from "./backend.js";
+export * from "./backend-errors.js";
+
+export * from "./queue.js";
+export * from "./queue-errors.js";
+export * from "./memory-queue.js";
+
+export * from "./context.js";
+
+export * from "./async-channel.js";
+export * from "./chat-service.js";

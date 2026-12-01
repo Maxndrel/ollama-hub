@@ -8,12 +8,15 @@
     "node": ">=22.0.0"
   },
   "scripts": {
-    "dev": "pnpm --filter @hub/gateway dev",
+    "dev": "pnpm --parallel --filter @hub/gateway --filter @hub/web dev",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",
     "test": "vitest run",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "db:generate": "pnpm --filter @hub/db db:generate",
+    "db:migrate": "pnpm --filter @hub/db db:migrate",
+    "smoke:backend": "pnpm --filter @hub/backends smoke"
   },
   "devDependencies": {
     "@eslint/js": "^9.21.0",
