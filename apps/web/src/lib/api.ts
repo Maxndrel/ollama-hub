@@ -125,7 +125,7 @@ export async function rawFetch(path: string, init: RequestInit): Promise<Respons
 }
 
 export async function apiJson<T>(
-  method: "POST" | "PATCH",
+  method: "POST" | "PUT" | "PATCH",
   path: string,
   body: unknown,
   schema: z.ZodType<T>,

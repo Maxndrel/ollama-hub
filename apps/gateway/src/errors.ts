@@ -12,7 +12,7 @@ import {
   RequestAbortedError,
 } from "@hub/core";
 
-export type ApiErrorStatus = 400 | 401 | 404 | 408 | 413 | 429 | 500 | 502 | 503 | 504;
+export type ApiErrorStatus = 400 | 401 | 404 | 408 | 409 | 413 | 429 | 500 | 502 | 503 | 504;
 
 export class ApiError extends Error {
   public readonly status: ApiErrorStatus;

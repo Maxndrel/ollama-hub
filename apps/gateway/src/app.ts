@@ -1,11 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
-import type { BackendHealth, ChatService, JobQueue, ModelBackend } from "@hub/core";
+import type { AgentRepo, BackendHealth, ChatService, JobQueue, ModelBackend } from "@hub/core";
 import { bearerAuth } from "./auth.js";
 import { describeError, errorBody, toApiError } from "./errors.js";
 import { silentLogger, type Logger } from "./logger.js";
 import type { TokenBucketLimiter } from "./rate-limit.js";
+import type { GpuInfo } from "@hub/backends";
+import { registerAgentRoutes } from "./agents-routes.js";
+import { registerModelRoutes } from "./models-routes.js";
+import { registerMonitorRoutes } from "./monitor-routes.js";
 import { registerChatRoutes } from "./routes.js";
 import type { AppEnv } from "./types.js";
 
@@ -27,6 +31,13 @@ export interface CreateAppOptions {
   readonly chatLimiter?: TokenBucketLimiter | undefined;
   readonly maxBodyBytes?: number | undefined;
   readonly heartbeatMs?: number | undefined;
+  /** Context size used for fit estimates. Defaults to 4096. */
+  readonly numCtx?: number | undefined;
+  /** Test seam for reading GPU memory. Defaults to nvidia-smi. */
+  readonly readGpus?: (() => Promise<readonly GpuInfo[]>) | undefined;
+  /** Agent routes are registered only when both `agents` and `userId` are given. */
+  readonly agents?: AgentRepo | undefined;
+  readonly userId?: string | undefined;
 }
 
 async function healthWithin(backend: ModelBackend, ms: number): Promise<BackendHealth> {
@@ -156,6 +167,29 @@ export function createApp(options: CreateAppOptions = {}): Hono<AppEnv> {
       limiter: options.chatLimiter,
       maxBodyBytes: options.maxBodyBytes,
       heartbeatMs: options.heartbeatMs,
+    });
+  }
+
+  if (options.backend !== undefined) {
+    registerModelRoutes(app, {
+      backend: options.backend,
+      numCtx: options.numCtx ?? 4096,
+      readGpus: options.readGpus,
+      logger,
+      maxBodyBytes: options.maxBodyBytes,
+      heartbeatMs: options.heartbeatMs,
+    });
+  }
+
+  if (options.backend !== undefined) {
+    registerMonitorRoutes(app, { backend: options.backend, readGpus: options.readGpus });
+  }
+
+  if (options.agents !== undefined && options.userId !== undefined) {
+    registerAgentRoutes(app, {
+      agents: options.agents,
+      userId: options.userId,
+      maxBodyBytes: options.maxBodyBytes,
     });
   }
 

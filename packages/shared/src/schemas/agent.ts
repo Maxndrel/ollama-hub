@@ -35,3 +35,42 @@ export const agentVersionSchema = z.object({
   createdAt: timestampMsSchema,
 });
 export type AgentVersion = z.infer<typeof agentVersionSchema>;
+
+/** NUM_CTX is fixed by the gateway (changing it reloads the model), so agents never set it. */
+function stripNumCtx(params: AgentParams): AgentParams {
+  const copy: AgentParams = { ...params };
+  delete copy.numCtx;
+  return copy;
+}
+
+const agentInputParamsSchema = agentParamsSchema.transform(stripNumCtx);
+
+const agentNameSchema = z.string().trim().min(1).max(80);
+const agentModelSchema = z.string().trim().min(1).max(200);
+const agentPromptSchema = z.string().max(8000);
+const agentToolsInputSchema = z
+  .array(z.string().min(1).max(100))
+  .max(5)
+  .refine((tools) => new Set(tools).size === tools.length, "Tools must be unique");
+const agentMaxStepsSchema = z.number().int().min(1).max(20);
+
+export const createAgentInputSchema = z.object({
+  userId: entityIdSchema,
+  name: agentNameSchema,
+  model: agentModelSchema,
+  systemPrompt: agentPromptSchema.default(""),
+  params: agentInputParamsSchema.default({}),
+  tools: agentToolsInputSchema.default([]),
+  maxSteps: agentMaxStepsSchema.default(5),
+});
+export type CreateAgentInput = z.input<typeof createAgentInputSchema>;
+
+export const updateAgentInputSchema = z.object({
+  name: agentNameSchema.optional(),
+  model: agentModelSchema.optional(),
+  systemPrompt: agentPromptSchema.optional(),
+  params: agentInputParamsSchema.optional(),
+  tools: agentToolsInputSchema.optional(),
+  maxSteps: agentMaxStepsSchema.optional(),
+});
+export type UpdateAgentInput = z.infer<typeof updateAgentInputSchema>;

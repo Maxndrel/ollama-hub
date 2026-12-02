@@ -14,6 +14,7 @@ import {
   type Node,
   type User,
 } from "@hub/shared";
+import { SqliteAgentRepo } from "./repos/agent-repo.js";
 import { SqliteConversationRepo } from "./repos/conversation-repo.js";
 import { SqliteMessageRepo } from "./repos/message-repo.js";
 import { SqliteNodeRepo } from "./repos/node-repo.js";
@@ -144,7 +145,7 @@ export function seedDatabase(db: HubDatabase, options?: SeedDatabaseOptions): Se
           baseUrl: validatedOllamaUrl,
           backendType: "ollama",
           capacity: JSON.stringify({
-            vramMb: 2048,
+            vramMb: 4096,
             maxContext: 4096,
             maxParallel: 1,
           }),
@@ -172,6 +173,7 @@ export function seedDatabase(db: HubDatabase, options?: SeedDatabaseOptions): Se
 
 export function createSqliteStorage(db: HubDatabase, sqlite: Database.Database): Storage {
   return {
+    agents: new SqliteAgentRepo(db),
     nodes: new SqliteNodeRepo(db),
     conversations: new SqliteConversationRepo(db),
     messages: new SqliteMessageRepo(db),

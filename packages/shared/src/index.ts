@@ -74,3 +74,10 @@ export {
 } from "./schemas/run.js";
 
 export * from "./schemas/chat.js";
+
+export {
+  createAgentInputSchema,
+  updateAgentInputSchema,
+  type CreateAgentInput,
+  type UpdateAgentInput,
+} from "./schemas/agent.js";

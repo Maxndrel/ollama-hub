@@ -70,6 +70,9 @@ function main(): void {
       refillPerSecond: env.CHAT_RATE_PER_MINUTE / 60,
     }),
     maxBodyBytes: env.MAX_BODY_BYTES,
+    numCtx: env.NUM_CTX,
+    agents: database.storage.agents,
+    userId: database.seed.defaultUser.id,
   });
 
   const server = serve(

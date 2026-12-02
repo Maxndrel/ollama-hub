@@ -1,7 +1,11 @@
 import { ValidationError } from "@hub/core";
 import type { z } from "zod";
 
-export function parseInput<T>(schema: z.ZodType<T>, input: unknown, context: string): T {
+export function parseInput<T>(
+  schema: z.ZodType<T, z.ZodTypeDef, unknown>,
+  input: unknown,
+  context: string,
+): T {
   const result = schema.safeParse(input);
   if (!result.success) {
     const details = result.error.issues.map((issue) => issue.message).join("; ");

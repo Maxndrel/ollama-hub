@@ -3,7 +3,10 @@ export const CORE_VERSION = "0.1.0";
 export { EntityNotFoundError, HubError, StorageError, ValidationError } from "./errors.js";
 
 export {
+  type AgentRepo,
+  type AgentWithVersion,
   type ConversationRepo,
+  type ListAgentsOptions,
   type ListConversationsOptions,
   type ListMessagesOptions,
   type ListNodesOptions,
@@ -23,3 +26,5 @@ export * from "./context.js";
 
 export * from "./async-channel.js";
 export * from "./chat-service.js";
+
+export * from "./model-fit.js";

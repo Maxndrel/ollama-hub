@@ -69,7 +69,7 @@ describe("@hub/db", () => {
       name: "local",
       baseUrl: "http://localhost:11434",
       backendType: "ollama",
-      capacity: { vramMb: 2048, maxContext: 4096, maxParallel: 1 },
+      capacity: { vramMb: 4096, maxContext: 4096, maxParallel: 1 },
       enabled: true,
     });
 

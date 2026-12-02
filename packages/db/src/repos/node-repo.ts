@@ -46,9 +46,9 @@ export class SqliteNodeRepo implements NodeRepo {
       id: randomUUID(),
       name: parsed.name,
       baseUrl: parsed.baseUrl,
-      backendType: parsed.backendType ?? "ollama",
+      backendType: parsed.backendType,
       capacity: JSON.stringify(parsed.capacity),
-      enabled: parsed.enabled ?? true,
+      enabled: parsed.enabled,
       createdAt: Date.now(),
     };
     const inserted = firstRow(this.db.insert(nodes).values(record).returning().all());
