@@ -9,9 +9,12 @@ import {
   type AgentEntry,
   type AgentInput,
 } from "../lib/agents-api";
+import { listTools } from "../lib/agents-api";
 import { listModels } from "../lib/models-api";
 
-const EMPTY_INPUT: AgentInput = { name: "", model: "", systemPrompt: "", maxSteps: 5 };
+const MAX_TOOLS = 5;
+
+const EMPTY_INPUT: AgentInput = { name: "", model: "", systemPrompt: "", maxSteps: 5, tools: [] };
 
 type Editing = { readonly kind: "new" } | { readonly kind: "edit"; readonly entry: AgentEntry };
 
@@ -19,6 +22,7 @@ function AgentForm({
   initial,
   installed,
   installedKnown,
+  toolOptions,
   saving,
   error,
   onSubmit,
@@ -27,6 +31,7 @@ function AgentForm({
   readonly initial: AgentInput;
   readonly installed: readonly string[];
   readonly installedKnown: boolean;
+  readonly toolOptions: readonly { readonly name: string; readonly description: string }[];
   readonly saving: boolean;
   readonly error: string | null;
   readonly onSubmit: (input: AgentInput) => void;
@@ -36,6 +41,7 @@ function AgentForm({
   const [model, setModel] = useState(initial.model);
   const [systemPrompt, setSystemPrompt] = useState(initial.systemPrompt);
   const [maxSteps, setMaxSteps] = useState(String(initial.maxSteps));
+  const [tools, setTools] = useState<readonly string[]>(initial.tools);
 
   const steps = Number(maxSteps);
   const stepsValid = Number.isInteger(steps) && steps >= 1 && steps <= 20;
@@ -49,7 +55,13 @@ function AgentForm({
       onSubmit={(event) => {
         event.preventDefault();
         if (canSave) {
-          onSubmit({ name: name.trim(), model: model.trim(), systemPrompt, maxSteps: steps });
+          onSubmit({
+            name: name.trim(),
+            model: model.trim(),
+            systemPrompt,
+            maxSteps: steps,
+            tools,
+          });
         }
       }}
     >
@@ -125,6 +137,43 @@ function AgentForm({
           <p className="mt-1 text-xs text-red-300">Enter a whole number from 1 to 20.</p>
         )}
       </div>
+      <fieldset>
+        <legend className="mb-1 text-sm font-medium">
+          Tools ({String(tools.length)} of {String(MAX_TOOLS)})
+        </legend>
+        {toolOptions.length === 0 ? (
+          <p className="text-xs text-slate-400">No tools available.</p>
+        ) : (
+          <ul className="space-y-1">
+            {toolOptions.map((tool) => {
+              const checked = tools.includes(tool.name);
+              const full = !checked && tools.length >= MAX_TOOLS;
+              return (
+                <li key={tool.name}>
+                  <label className="flex items-start gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      disabled={full}
+                      onChange={() => {
+                        setTools(
+                          checked
+                            ? tools.filter((toolName) => toolName !== tool.name)
+                            : [...tools, tool.name],
+                        );
+                      }}
+                    />
+                    <span>
+                      {tool.name}
+                      <span className="block text-xs text-slate-400">{tool.description}</span>
+                    </span>
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </fieldset>
       {error === null ? null : (
         <p role="alert" className="rounded bg-red-950 p-2 text-sm text-red-200">
           {error}
@@ -167,6 +216,7 @@ function VersionHistory({ agentId }: { readonly agentId: string }): React.ReactN
       {versions.data.map((version) => (
         <li key={version.id}>
           v{String(version.version)} · {version.model} · {String(version.maxSteps)} steps ·{" "}
+          {version.tools.length === 0 ? "no tools" : version.tools.join(", ")} ·{" "}
           {new Date(version.createdAt).toLocaleString()}
         </li>
       ))}
@@ -233,6 +283,7 @@ export function Agents(): React.ReactNode {
   const queryClient = useQueryClient();
   const agents = useQuery({ queryKey: ["agents"], queryFn: listAgents });
   const models = useQuery({ queryKey: ["models"], queryFn: listModels });
+  const toolList = useQuery({ queryKey: ["tools"], queryFn: listTools });
   const [editing, setEditing] = useState<Editing | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -267,6 +318,7 @@ export function Agents(): React.ReactNode {
           model: editing.entry.version.model,
           systemPrompt: editing.entry.version.systemPrompt,
           maxSteps: editing.entry.version.maxSteps,
+          tools: editing.entry.version.tools,
         }
       : EMPTY_INPUT;
 
@@ -307,6 +359,7 @@ export function Agents(): React.ReactNode {
           initial={initial}
           installed={installed}
           installedKnown={models.isSuccess}
+          toolOptions={toolList.data ?? []}
           saving={save.isPending}
           error={save.isError ? save.error.message : null}
           onSubmit={(input) => {

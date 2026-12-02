@@ -32,6 +32,18 @@ export interface AgentInput {
   readonly model: string;
   readonly systemPrompt: string;
   readonly maxSteps: number;
+  readonly tools: readonly string[];
+}
+
+const toolInfoSchema = z.object({
+  name: z.string(),
+  description: z.string(),
+  permission: z.enum(["read", "write", "dangerous"]),
+});
+export type ToolInfo = z.infer<typeof toolInfoSchema>;
+
+export function listTools(): Promise<ToolInfo[]> {
+  return apiGet("/api/tools", z.array(toolInfoSchema));
 }
 
 export function listAgents(): Promise<AgentEntry[]> {

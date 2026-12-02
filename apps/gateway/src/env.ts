@@ -34,6 +34,8 @@ const gatewayEnvSchema = z
     MAX_BODY_BYTES: z.coerce.number().int().min(1024).max(10_000_000).default(65_536),
     CHAT_RATE_BURST: z.coerce.number().int().min(1).max(1000).default(20),
     CHAT_RATE_PER_MINUTE: z.coerce.number().min(1).max(100_000).default(30),
+    /** Folder the read_file tool may read from. Relative paths resolve like DB_PATH. */
+    TOOLS_SANDBOX_DIR: z.string().min(1).default("./data/sandbox"),
   })
   .refine((env) => env.REPLY_RESERVE < env.NUM_CTX, {
     message: "REPLY_RESERVE must be smaller than NUM_CTX",

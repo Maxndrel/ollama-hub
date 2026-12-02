@@ -82,6 +82,7 @@ describe("@hub/gateway", () => {
       MAX_BODY_BYTES: 65_536,
       CHAT_RATE_BURST: 20,
       CHAT_RATE_PER_MINUTE: 30,
+      TOOLS_SANDBOX_DIR: "./data/sandbox",
       LOG_LEVEL: "info",
       CORS_ORIGINS: ["http://localhost:5173", "http://127.0.0.1:5173"],
     });

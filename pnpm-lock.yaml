@@ -230,6 +230,9 @@ importers:
       '@hub/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@hub/tools':
+        specifier: workspace:*
+        version: link:../../packages/tools
       hono:
         specifier: ^4.7.4
         version: 4.13.23
@@ -339,7 +342,11 @@ importers:
         specifier: ^3.24.2
         version: 3.25.76
 
-  packages/tools: {}
+  packages/tools:
+    dependencies:
+      zod:
+        specifier: ^3.24.2
+        version: 3.25.76
 
 packages:
 

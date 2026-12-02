@@ -8,8 +8,10 @@ import { silentLogger, type Logger } from "./logger.js";
 import type { TokenBucketLimiter } from "./rate-limit.js";
 import type { GpuInfo } from "@hub/backends";
 import { registerAgentRoutes } from "./agents-routes.js";
+import type { ToolRegistry } from "@hub/tools";
 import { registerModelRoutes } from "./models-routes.js";
 import { registerMonitorRoutes } from "./monitor-routes.js";
+import { registerToolRoutes } from "./tools-routes.js";
 import { registerChatRoutes } from "./routes.js";
 import type { AppEnv } from "./types.js";
 
@@ -38,6 +40,8 @@ export interface CreateAppOptions {
   /** Agent routes are registered only when both `agents` and `userId` are given. */
   readonly agents?: AgentRepo | undefined;
   readonly userId?: string | undefined;
+  /** Registers GET /api/tools and validates agent tool names. */
+  readonly tools?: ToolRegistry | undefined;
 }
 
 async function healthWithin(backend: ModelBackend, ms: number): Promise<BackendHealth> {
@@ -189,8 +193,13 @@ export function createApp(options: CreateAppOptions = {}): Hono<AppEnv> {
     registerAgentRoutes(app, {
       agents: options.agents,
       userId: options.userId,
+      tools: options.tools,
       maxBodyBytes: options.maxBodyBytes,
     });
+  }
+
+  if (options.tools !== undefined) {
+    registerToolRoutes(app, options.tools);
   }
 
   app.notFound((c) =>

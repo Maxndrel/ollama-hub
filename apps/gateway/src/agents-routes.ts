@@ -1,6 +1,7 @@
 import type { Hono } from "hono";
 import { z } from "zod";
 import type { AgentRepo } from "@hub/core";
+import type { ToolRegistry } from "@hub/tools";
 import { createAgentInputSchema, entityIdSchema, updateAgentInputSchema } from "@hub/shared";
 import { ApiError } from "./errors.js";
 import { readJsonBody } from "./request-body.js";
@@ -19,6 +20,8 @@ const createBodySchema = createAgentInputSchema.omit({ userId: true });
 export interface AgentRoutesDeps {
   readonly agents: AgentRepo;
   readonly userId: string;
+  /** When set, tool names on create and update must exist in the registry. */
+  readonly tools?: ToolRegistry | undefined;
   readonly maxBodyBytes?: number | undefined;
 }
 
@@ -28,6 +31,16 @@ function notFound(): ApiError {
 
 export function registerAgentRoutes(app: Hono<AppEnv>, deps: AgentRoutesDeps): void {
   const maxBodyBytes = deps.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
+
+  function checkTools(names: readonly string[] | undefined): void {
+    if (deps.tools === undefined || names === undefined) {
+      return;
+    }
+    const unknown = deps.tools.unknownNames(names);
+    if (unknown.length > 0) {
+      throw new ApiError(400, "unknown_tool", `Unknown tool: ${unknown.join(", ")}`);
+    }
+  }
 
   app.get("/api/agents", async (c) => {
     const { limit, offset } = pageQuerySchema.parse(c.req.query());
@@ -40,6 +53,7 @@ export function registerAgentRoutes(app: Hono<AppEnv>, deps: AgentRoutesDeps): v
     if (!parsed.success) {
       throw parsed.error;
     }
+    checkTools(parsed.data.tools);
     const created = await deps.agents.create({ ...parsed.data, userId: deps.userId });
     return c.json(created, 201);
   });
@@ -60,6 +74,7 @@ export function registerAgentRoutes(app: Hono<AppEnv>, deps: AgentRoutesDeps): v
     if (!parsed.success) {
       throw parsed.error;
     }
+    checkTools(parsed.data.tools);
     const updated = await deps.agents.update(id, parsed.data);
     if (updated === null) {
       throw notFound();

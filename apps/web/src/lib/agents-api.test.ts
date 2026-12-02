@@ -15,7 +15,7 @@ const entry = {
     createdAt: 1,
   },
 };
-const input = { name: "N", model: "m", systemPrompt: "", maxSteps: 5 };
+const input = { name: "N", model: "m", systemPrompt: "", maxSteps: 5, tools: ["current_time"] };
 
 function stub(status: number, body: unknown): void {
   vi.stubGlobal(

@@ -3,6 +3,12 @@ import { serve } from "@hono/node-server";
 import { OllamaBackend } from "@hub/backends";
 import { DefaultChatService, InMemoryJobQueue } from "@hub/core";
 import { pingDatabase, resolveDbPath, setupDatabase } from "@hub/db";
+import {
+  ToolRegistry,
+  createCurrentTimeTool,
+  createFetchUrlTool,
+  createReadFileTool,
+} from "@hub/tools";
 import { GATEWAY_VERSION, createApp } from "./app.js";
 import { ConfigError, EnvValidationError, parseGatewayEnv, requireAuthToken } from "./env.js";
 import { describeError } from "./errors.js";
@@ -57,6 +63,12 @@ function main(): void {
     },
   });
 
+  const tools = new ToolRegistry([
+    createCurrentTimeTool(),
+    createReadFileTool({ root: resolveDbPath(env.TOOLS_SANDBOX_DIR) }),
+    createFetchUrlTool(),
+  ]);
+
   const app = createApp({
     checkDb: () => pingDatabase(database.sqlite),
     backend,
@@ -73,6 +85,7 @@ function main(): void {
     numCtx: env.NUM_CTX,
     agents: database.storage.agents,
     userId: database.seed.defaultUser.id,
+    tools,
   });
 
   const server = serve(
