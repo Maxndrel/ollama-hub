@@ -10,8 +10,10 @@ export {
   type ListConversationsOptions,
   type ListMessagesOptions,
   type ListNodesOptions,
+  type ListRunsOptions,
   type MessageRepo,
   type NodeRepo,
+  type RunRepo,
   type Storage,
 } from "./repositories.js";
 
@@ -28,3 +30,4 @@ export * from "./async-channel.js";
 export * from "./chat-service.js";
 
 export * from "./model-fit.js";
+export * from "./agent-runner.js";

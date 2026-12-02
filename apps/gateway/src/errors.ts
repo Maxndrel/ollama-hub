@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  AgentNotFoundError,
   BackendOverloadedError,
   BackendProtocolError,
   BackendUnavailableError,
@@ -72,6 +73,9 @@ export function toApiError(error: unknown): ApiError {
   }
   if (error instanceof ConversationNotFoundError) {
     return new ApiError(404, "conversation_not_found", error.message);
+  }
+  if (error instanceof AgentNotFoundError) {
+    return new ApiError(404, "agent_not_found", error.message);
   }
   if (error instanceof ContextTooLargeError) {
     return new ApiError(400, "context_too_large", error.message);

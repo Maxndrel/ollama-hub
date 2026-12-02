@@ -6,12 +6,18 @@ import type {
   CreateConversationInput,
   CreateMessageInput,
   CreateNodeInput,
+  CreateRunInput,
+  CreateRunStepInput,
   Message,
   Node,
+  Run,
+  RunStatus,
+  RunStep,
   UpdateAgentInput,
   UpdateConversationInput,
   UpdateMessageInput,
   UpdateNodeInput,
+  UpdateRunInput,
 } from "@hub/shared";
 
 export interface ListNodesOptions {
@@ -54,6 +60,28 @@ export interface MessageRepo {
   delete(id: string): Promise<boolean>;
 }
 
+export interface ListRunsOptions {
+  status?: RunStatus;
+  limit?: number;
+  offset?: number;
+}
+
+export interface RunRepo {
+  /** Creates a run in the "queued" state. */
+  create(input: CreateRunInput): Promise<Run>;
+  getById(id: string): Promise<Run | null>;
+  /** Newest first. */
+  list(options?: ListRunsOptions): Promise<Run[]>;
+  update(id: string, input: UpdateRunInput): Promise<Run | null>;
+  /** Appends a step with the next index. Returns null when the run does not exist. */
+  addStep(input: CreateRunStepInput): Promise<RunStep | null>;
+  /** Oldest first. */
+  listSteps(runId: string): Promise<RunStep[]>;
+  /** Marks queued, running and waiting runs as failed (used at startup). Returns how many. */
+  failInterrupted(reason: string): Promise<number>;
+  delete(id: string): Promise<boolean>;
+}
+
 export interface AgentWithVersion {
   readonly agent: Agent;
   /** The version the agent currently points at. */
@@ -80,6 +108,7 @@ export interface AgentRepo {
 
 export interface Storage {
   readonly agents: AgentRepo;
+  readonly runs: RunRepo;
   readonly nodes: NodeRepo;
   readonly conversations: ConversationRepo;
   readonly messages: MessageRepo;

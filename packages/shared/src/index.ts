@@ -81,3 +81,12 @@ export {
   type CreateAgentInput,
   type UpdateAgentInput,
 } from "./schemas/agent.js";
+
+export {
+  createRunInputSchema,
+  createRunStepInputSchema,
+  updateRunInputSchema,
+  type CreateRunInput,
+  type CreateRunStepInput,
+  type UpdateRunInput,
+} from "./schemas/run.js";

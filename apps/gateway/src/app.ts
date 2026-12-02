@@ -11,6 +11,7 @@ import { registerAgentRoutes } from "./agents-routes.js";
 import type { ToolRegistry } from "@hub/tools";
 import { registerModelRoutes } from "./models-routes.js";
 import { registerMonitorRoutes } from "./monitor-routes.js";
+import { registerRunRoutes, type RunControl, type RunReader } from "./runs-routes.js";
 import { registerToolRoutes } from "./tools-routes.js";
 import { registerChatRoutes } from "./routes.js";
 import type { AppEnv } from "./types.js";
@@ -42,6 +43,9 @@ export interface CreateAppOptions {
   readonly userId?: string | undefined;
   /** Registers GET /api/tools and validates agent tool names. */
   readonly tools?: ToolRegistry | undefined;
+  /** Run routes are registered only when both `runner` and `runs` are given. */
+  readonly runner?: RunControl | undefined;
+  readonly runs?: RunReader | undefined;
 }
 
 async function healthWithin(backend: ModelBackend, ms: number): Promise<BackendHealth> {
@@ -195,6 +199,16 @@ export function createApp(options: CreateAppOptions = {}): Hono<AppEnv> {
       userId: options.userId,
       tools: options.tools,
       maxBodyBytes: options.maxBodyBytes,
+    });
+  }
+
+  if (options.runner !== undefined && options.runs !== undefined) {
+    registerRunRoutes(app, {
+      runner: options.runner,
+      runs: options.runs,
+      logger,
+      maxBodyBytes: options.maxBodyBytes,
+      heartbeatMs: options.heartbeatMs,
     });
   }
 

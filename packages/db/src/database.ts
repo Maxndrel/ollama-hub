@@ -18,6 +18,7 @@ import { SqliteAgentRepo } from "./repos/agent-repo.js";
 import { SqliteConversationRepo } from "./repos/conversation-repo.js";
 import { SqliteMessageRepo } from "./repos/message-repo.js";
 import { SqliteNodeRepo } from "./repos/node-repo.js";
+import { SqliteRunRepo } from "./repos/run-repo.js";
 import * as schema from "./schema.js";
 
 export type HubDatabase = BetterSQLite3Database<typeof schema>;
@@ -174,6 +175,7 @@ export function seedDatabase(db: HubDatabase, options?: SeedDatabaseOptions): Se
 export function createSqliteStorage(db: HubDatabase, sqlite: Database.Database): Storage {
   return {
     agents: new SqliteAgentRepo(db),
+    runs: new SqliteRunRepo(db),
     nodes: new SqliteNodeRepo(db),
     conversations: new SqliteConversationRepo(db),
     messages: new SqliteMessageRepo(db),

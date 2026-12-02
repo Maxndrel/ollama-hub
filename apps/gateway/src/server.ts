@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { serve } from "@hono/node-server";
 import { OllamaBackend } from "@hub/backends";
-import { DefaultChatService, InMemoryJobQueue } from "@hub/core";
+import { AgentRunner, DefaultChatService, InMemoryJobQueue } from "@hub/core";
 import { pingDatabase, resolveDbPath, setupDatabase } from "@hub/db";
 import {
   ToolRegistry,
@@ -14,6 +14,7 @@ import { ConfigError, EnvValidationError, parseGatewayEnv, requireAuthToken } fr
 import { describeError } from "./errors.js";
 import { createLogger } from "./logger.js";
 import { TokenBucketLimiter } from "./rate-limit.js";
+import { createRunToolExecutor } from "./tool-executor.js";
 
 /** Loads <repo>/.env if present. Variables already set in the environment win. */
 function loadDotEnv(): void {
@@ -28,7 +29,7 @@ function loadDotEnv(): void {
   }
 }
 
-function main(): void {
+async function main(): Promise<void> {
   loadDotEnv();
   const env = parseGatewayEnv(process.env);
   const authToken = requireAuthToken(env);
@@ -69,6 +70,25 @@ function main(): void {
     createFetchUrlTool(),
   ]);
 
+  const runner = new AgentRunner({
+    backend,
+    queue,
+    agents: database.storage.agents,
+    runs: database.storage.runs,
+    tools: createRunToolExecutor(tools, (name, error) => {
+      logger.error("tool failed unexpectedly", { tool: name, ...describeError(error) });
+    }),
+    numCtx: env.NUM_CTX,
+    replyReserve: env.REPLY_RESERVE,
+    jobTimeoutMs: env.JOB_TIMEOUT_MS,
+    onError: (error, context) => {
+      logger.error("run failed unexpectedly", {
+        runId: context.runId,
+        ...describeError(error),
+      });
+    },
+  });
+
   const app = createApp({
     checkDb: () => pingDatabase(database.sqlite),
     backend,
@@ -86,7 +106,18 @@ function main(): void {
     agents: database.storage.agents,
     userId: database.seed.defaultUser.id,
     tools,
+    runner,
+    runs: database.storage.runs,
   });
+
+  // Runs left queued or running by a previous process can never finish. Fail them
+  // before listening, so no request can see a stale "running" row.
+  const interrupted = await database.storage.runs.failInterrupted(
+    "The gateway restarted while this run was in progress.",
+  );
+  if (interrupted > 0) {
+    logger.warn("marked interrupted runs as failed", { count: interrupted });
+  }
 
   const server = serve(
     { fetch: app.fetch, hostname: "127.0.0.1", port: env.GATEWAY_PORT },
@@ -131,13 +162,11 @@ function main(): void {
   });
 }
 
-try {
-  main();
-} catch (error) {
+main().catch((error: unknown) => {
   if (error instanceof EnvValidationError || error instanceof ConfigError) {
     process.stderr.write(`Configuration error: ${error.message}\n`);
     process.exitCode = 1;
   } else {
     throw error;
   }
-}
+});
