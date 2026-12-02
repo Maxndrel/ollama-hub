@@ -87,6 +87,7 @@ async function main(): Promise<void> {
     replyReserve: env.REPLY_RESERVE,
     jobTimeoutMs: env.JOB_TIMEOUT_MS,
     approve: approvals.handler,
+    timeZone: env.HUB_TIME_ZONE ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
     onError: (error, context) => {
       logger.error("run failed unexpectedly", {
         runId: context.runId,

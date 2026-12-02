@@ -100,6 +100,7 @@ interface SetupOptions {
   readonly numCtx?: number;
   readonly replyReserve?: number;
   readonly approve?: ApprovalHandler;
+  readonly timeZone?: string;
 }
 
 const queues: InMemoryJobQueue[] = [];
@@ -203,6 +204,7 @@ function setup(options: SetupOptions): {
     numCtx: options.numCtx ?? 4096,
     replyReserve: options.replyReserve ?? 1024,
     approve: options.approve,
+    timeZone: options.timeZone,
   });
   return { runner, agentId, runs, steps, executed };
 }
@@ -466,6 +468,16 @@ describe("AgentRunner", () => {
     expect(steps[0]).toMatchObject({
       type: "model",
       payload: { content: "Once upon", toolCalls: [], partial: true },
+    });
+  });
+
+  it("tells the model the user's time zone", async () => {
+    const { backend, requests } = scriptedBackend([{ content: "ok" }]);
+    const { runner, agentId } = setup({ backend, timeZone: "Africa/Lagos" });
+    await collect(await runner.start({ agentId, input: "Hi" }));
+    expect(requests[0]?.messages[0]).toEqual({
+      role: "system",
+      content: "Be brief.\n\nThe user's time zone is Africa/Lagos.",
     });
   });
 

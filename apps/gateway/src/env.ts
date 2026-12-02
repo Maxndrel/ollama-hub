@@ -13,6 +13,15 @@ const originListSchema = z
   )
   .pipe(z.array(z.url()));
 
+function isTimeZone(value: string): boolean {
+  try {
+    Intl.DateTimeFormat("en", { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const gatewayEnvSchema = z
   .object({
     GATEWAY_PORT: z.coerce.number().int().min(1).max(65535).default(8787),
@@ -38,6 +47,11 @@ const gatewayEnvSchema = z
     CHAT_RATE_PER_MINUTE: z.coerce.number().min(1).max(100_000).default(30),
     /** Folder the read_file tool may read from. Relative paths resolve like DB_PATH. */
     TOOLS_SANDBOX_DIR: z.string().min(1).default("./data/sandbox"),
+    /** IANA zone name such as Africa/Lagos. Unset means the machine's own zone. */
+    HUB_TIME_ZONE: z.preprocess(
+      (value) => (value === "" ? undefined : value),
+      z.string().refine(isTimeZone, "must be an IANA time zone such as Africa/Lagos").optional(),
+    ),
   })
   .refine((env) => env.REPLY_RESERVE < env.NUM_CTX, {
     error: "REPLY_RESERVE must be smaller than NUM_CTX",

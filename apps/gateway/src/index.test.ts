@@ -68,6 +68,11 @@ describe("@hub/gateway", () => {
     expect(body).toEqual({ status: "error", version: GATEWAY_VERSION, db: "error" });
   });
 
+  it("accepts a valid time zone and rejects an unknown one", () => {
+    expect(parseGatewayEnv({ HUB_TIME_ZONE: "Africa/Lagos" }).HUB_TIME_ZONE).toBe("Africa/Lagos");
+    expect(() => parseGatewayEnv({ HUB_TIME_ZONE: "Mars/Base" })).toThrow();
+  });
+
   it("applies env defaults and rejects invalid values", () => {
     expect(parseGatewayEnv({})).toEqual({
       APPROVAL_TIMEOUT_MS: 120000,

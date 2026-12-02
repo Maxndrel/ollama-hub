@@ -119,6 +119,8 @@ export interface AgentRunnerOptions {
   /** Tokens kept free for each model reply. */
   readonly replyReserve: number;
   readonly jobTimeoutMs?: number | null | undefined;
+  /** IANA zone name added to every agent's system prompt. */
+  readonly timeZone?: string | undefined;
   /**
    * Decides whether a "write" tool may run. Without it, write tools are refused.
    * The queue lane stays held while this waits, so the handler should enforce a timeout.
@@ -154,9 +156,16 @@ function toJson(value: unknown): JsonValue {
   return parsed.success ? parsed.data : null;
 }
 
-function systemMessage(version: AgentVersion): ChatMessage | undefined {
-  const prompt = version.systemPrompt.trim();
-  return prompt.length === 0 ? undefined : { role: "system", content: prompt };
+function systemMessage(
+  version: AgentVersion,
+  timeZone: string | undefined,
+): ChatMessage | undefined {
+  const parts = [version.systemPrompt.trim()];
+  if (timeZone !== undefined) {
+    parts.push(`The user's time zone is ${timeZone}.`);
+  }
+  const content = parts.filter((part) => part.length > 0).join("\n\n");
+  return content.length === 0 ? undefined : { role: "system", content };
 }
 
 export class AgentRunner {
@@ -170,6 +179,7 @@ export class AgentRunner {
   private readonly jobTimeoutMs: number | null | undefined;
   private readonly onError: AgentRunnerOptions["onError"];
   private readonly approve: AgentRunnerOptions["approve"];
+  private readonly timeZone: string | undefined;
   private readonly active = new Map<string, JobHandle<RunOutcome>>();
 
   public constructor(options: AgentRunnerOptions) {
@@ -193,6 +203,7 @@ export class AgentRunner {
     this.jobTimeoutMs = options.jobTimeoutMs;
     this.onError = options.onError;
     this.approve = options.approve;
+    this.timeZone = options.timeZone;
   }
 
   /**
@@ -207,7 +218,7 @@ export class AgentRunner {
     }
 
     const definitions = this.tools.definitions(version.tools);
-    const system = systemMessage(version);
+    const system = systemMessage(version, this.timeZone);
     const fixedTokens =
       estimateMessageTokens({ role: "user", content: request.input }) +
       (system === undefined ? 0 : estimateMessageTokens(system)) +
@@ -351,7 +362,7 @@ export class AgentRunner {
     });
 
     const { version } = plan;
-    const system = systemMessage(version);
+    const system = systemMessage(version, this.timeZone);
     const messages: ChatMessage[] = [
       ...(system === undefined ? [] : [system]),
       { role: "user", content: plan.input },
