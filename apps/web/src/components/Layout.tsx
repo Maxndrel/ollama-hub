@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "../lib/auth";
+import { GatewayBanner } from "./GatewayBanner";
 
 const LINKS = [
   { to: "/", label: "Status", end: true },
@@ -42,6 +43,7 @@ export function Layout(): React.ReactNode {
         </button>
       </header>
       <main className="flex-1 p-4 md:p-8">
+        <GatewayBanner />
         <Outlet />
       </main>
     </div>
