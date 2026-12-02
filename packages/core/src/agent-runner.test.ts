@@ -442,6 +442,33 @@ describe("AgentRunner", () => {
     expect(runs.get(run.runId)?.status).toBe("cancelled");
   });
 
+  it("keeps the text written so far when a run is cancelled mid-reply", async () => {
+    const backend: ModelBackend = {
+      ...baseBackend(),
+      chat: async function* (_request, signal): AsyncGenerator<ChatEvent> {
+        yield { type: "content", delta: "Once upon" };
+        await new Promise<never>((_resolve, reject) => {
+          signal?.addEventListener("abort", () => {
+            reject(new RequestAbortedError("Request aborted", undefined));
+          });
+        });
+      },
+    };
+    const { runner, agentId, runs, steps } = setup({ backend });
+    const run = await runner.start({ agentId, input: "x" });
+    for await (const event of run.events) {
+      if (event.type === "content") {
+        run.cancel("test");
+      }
+    }
+    expect(runs.get(run.runId)?.status).toBe("cancelled");
+    expect(steps).toHaveLength(1);
+    expect(steps[0]).toMatchObject({
+      type: "model",
+      payload: { content: "Once upon", toolCalls: [], partial: true },
+    });
+  });
+
   it("rejects an unknown agent", async () => {
     const { backend } = scriptedBackend([{ content: "x" }]);
     const { runner } = setup({ backend });

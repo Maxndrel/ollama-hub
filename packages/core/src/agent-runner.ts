@@ -373,7 +373,7 @@ export class AgentRunner {
       plan.channel.push({ type: "step", step, maxSteps: version.maxSteps });
 
       const started = performance.now();
-      const turn = await this.modelTurn(plan, messages, context.signal);
+      const turn = await this.modelTurn(plan, messages, context.signal, step);
       const modelMs = Math.round(performance.now() - started);
       totals.promptTokens += turn.metrics.promptTokens;
       totals.completionTokens += turn.metrics.completionTokens;
@@ -435,6 +435,7 @@ export class AgentRunner {
     plan: RunPlan,
     messages: readonly ChatMessage[],
     signal: AbortSignal,
+    step: number,
   ): Promise<ModelTurn> {
     const { params } = plan.version;
     let content = "";
@@ -452,28 +453,57 @@ export class AgentRunner {
       },
       signal,
     );
-    for await (const event of stream) {
-      switch (event.type) {
-        case "thinking":
-          thinking += event.delta;
-          plan.channel.push({ type: "thinking", delta: event.delta });
-          break;
-        case "content":
-          content += event.delta;
-          plan.channel.push({ type: "content", delta: event.delta });
-          break;
-        case "tool_calls":
-          toolCalls.push(...event.calls);
-          break;
-        case "done":
-          metrics = event.metrics;
-          break;
+    try {
+      for await (const event of stream) {
+        switch (event.type) {
+          case "thinking":
+            thinking += event.delta;
+            plan.channel.push({ type: "thinking", delta: event.delta });
+            break;
+          case "content":
+            content += event.delta;
+            plan.channel.push({ type: "content", delta: event.delta });
+            break;
+          case "tool_calls":
+            toolCalls.push(...event.calls);
+            break;
+          case "done":
+            metrics = event.metrics;
+            break;
+        }
       }
+    } catch (error) {
+      await this.savePartial(plan.runId, step, content, thinking);
+      throw error;
     }
     if (metrics === undefined) {
       throw new BackendProtocolError("The model server ended the stream without finishing");
     }
     return { content, thinking, toolCalls, metrics };
+  }
+
+  /** Keeps what the model had written when a turn is cut short (cancel, timeout, backend failure). */
+  private async savePartial(
+    runId: string,
+    step: number,
+    content: string,
+    thinking: string,
+  ): Promise<void> {
+    if (content.length === 0 && thinking.length === 0) {
+      return;
+    }
+    const payload: JsonObject = {
+      step,
+      content,
+      ...(thinking.length > 0 ? { thinking } : {}),
+      toolCalls: [],
+      partial: true,
+    };
+    try {
+      await this.saveStep(runId, "model", payload, null);
+    } catch {
+      // Best effort: the original failure is the one worth reporting.
+    }
   }
 
   private async runTool(

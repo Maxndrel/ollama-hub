@@ -126,6 +126,23 @@ function StepCard({ step }: { readonly step: RunStepEntry }): React.ReactNode {
   );
 }
 
+/** A one-step run shows the same text as its only step and as the answer. Show it once. */
+function answerRepeatsStep(run: RunDetailData): boolean {
+  if (run.output === null || run.steps.length !== 1) {
+    return false;
+  }
+  const only = run.steps[0];
+  if (only?.type !== "model") {
+    return false;
+  }
+  const parsed = modelPayloadSchema.safeParse(only.payload);
+  return (
+    parsed.success &&
+    parsed.data.toolCalls.length === 0 &&
+    parsed.data.content.trim() === run.output.trim()
+  );
+}
+
 function emptyStepsNote(run: RunDetailData): string {
   switch (run.status) {
     case "cancelled":
@@ -234,7 +251,7 @@ export function RunDetail(): React.ReactNode {
             <h2 className="text-sm font-medium text-slate-300">Task</h2>
             <p className="mt-1 text-sm whitespace-pre-wrap">{run.data.input}</p>
           </div>
-          {run.data.output === null ? null : (
+          {run.data.output === null || answerRepeatsStep(run.data) ? null : (
             <div>
               <h2 className="text-sm font-medium text-slate-300">Answer</h2>
               <p className="mt-1 text-sm whitespace-pre-wrap">{run.data.output}</p>
