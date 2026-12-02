@@ -23,12 +23,21 @@ const listQuerySchema = z.object({
   offset: z.coerce.number().int().min(0).default(0),
 });
 
+const approvalBodySchema = z.object({ decision: z.enum(["approve", "deny"]) });
+
+/** The part of the approval broker the routes need. */
+export interface ApprovalDecider {
+  /** Returns false when the run is not waiting for an answer. */
+  decide(runId: string, approved: boolean): boolean;
+}
+
 export type RunControl = Pick<AgentRunner, "start" | "cancel">;
 export type RunReader = Pick<RunRepo, "getById" | "list" | "listSteps">;
 
 export interface RunRoutesDeps {
   readonly runner: RunControl;
   readonly runs: RunReader;
+  readonly approvals?: ApprovalDecider | undefined;
   readonly logger?: Logger | undefined;
   readonly maxBodyBytes?: number | undefined;
   readonly heartbeatMs?: number | undefined;
@@ -107,6 +116,19 @@ export function registerRunRoutes(app: Hono<AppEnv>, deps: RunRoutesDeps): void 
     }
     const steps = await deps.runs.listSteps(id);
     return c.json({ ...run, steps });
+  });
+
+  app.post("/api/runs/:id/approval", async (c) => {
+    const { id } = idParamSchema.parse(c.req.param());
+    const { decision } = await readJsonBody(c.req.raw, approvalBodySchema, maxBodyBytes);
+    const run = await deps.runs.getById(id);
+    if (run === null) {
+      throw runNotFound();
+    }
+    if (deps.approvals?.decide(id, decision === "approve") !== true) {
+      throw new ApiError(409, "no_pending_approval", "This run is not waiting for approval.");
+    }
+    return c.json({ decided: true });
   });
 
   app.post("/api/runs/:id/cancel", async (c) => {

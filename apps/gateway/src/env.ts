@@ -11,7 +11,7 @@ const originListSchema = z
       .map((origin) => origin.trim().replace(/\/+$/, ""))
       .filter((origin) => origin.length > 0),
   )
-  .pipe(z.array(z.string().url()));
+  .pipe(z.array(z.url()));
 
 const gatewayEnvSchema = z
   .object({
@@ -24,13 +24,15 @@ const gatewayEnvSchema = z
       z.string().min(16, "must be at least 16 characters").optional(),
     ),
     LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
-    CORS_ORIGINS: originListSchema.default(DEFAULT_CORS_ORIGINS),
+    CORS_ORIGINS: originListSchema.prefault(DEFAULT_CORS_ORIGINS),
     DEFAULT_MODEL: z.string().min(1).default("qwen3:1.7b"),
     /** Must match the context length Ollama runs with: changing it forces a model reload. */
     NUM_CTX: z.coerce.number().int().min(512).max(131_072).default(4096),
     REPLY_RESERVE: z.coerce.number().int().min(0).default(1024),
     QUEUE_MAX: z.coerce.number().int().min(0).max(1000).default(16),
     JOB_TIMEOUT_MS: z.coerce.number().int().min(1000).max(3_600_000).default(300_000),
+    /** How long a write tool waits for your approval. No answer counts as a denial. */
+    APPROVAL_TIMEOUT_MS: z.coerce.number().int().min(5000).max(900_000).default(120_000),
     MAX_BODY_BYTES: z.coerce.number().int().min(1024).max(10_000_000).default(65_536),
     CHAT_RATE_BURST: z.coerce.number().int().min(1).max(1000).default(20),
     CHAT_RATE_PER_MINUTE: z.coerce.number().min(1).max(100_000).default(30),
@@ -38,16 +40,16 @@ const gatewayEnvSchema = z
     TOOLS_SANDBOX_DIR: z.string().min(1).default("./data/sandbox"),
   })
   .refine((env) => env.REPLY_RESERVE < env.NUM_CTX, {
-    message: "REPLY_RESERVE must be smaller than NUM_CTX",
+    error: "REPLY_RESERVE must be smaller than NUM_CTX",
     path: ["REPLY_RESERVE"],
   });
 
 export type GatewayEnv = z.infer<typeof gatewayEnvSchema>;
 
 export class EnvValidationError extends Error {
-  public readonly issues: z.ZodIssue[];
+  public readonly issues: z.core.$ZodIssue[];
 
-  public constructor(issues: z.ZodIssue[]) {
+  public constructor(issues: z.core.$ZodIssue[]) {
     super(
       `Invalid gateway environment: ${issues
         .map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`)

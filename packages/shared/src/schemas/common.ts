@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const entityIdSchema = z.string().uuid();
+export const entityIdSchema = z.uuid();
 export type EntityId = z.infer<typeof entityIdSchema>;
 
 export const timestampMsSchema = z.number().int().nonnegative();
@@ -10,7 +10,7 @@ export type JsonPrimitive = string | number | boolean | null;
 export type JsonValue = JsonPrimitive | JsonValue[] | { [key: string]: JsonValue };
 export type JsonObject = { [key: string]: JsonValue };
 
-export const jsonValueSchema: z.ZodType<JsonValue> = z.lazy(() =>
+export const jsonValueSchema: z.ZodType<JsonValue, JsonValue> = z.lazy(() =>
   z.union([
     z.string(),
     z.number(),
@@ -21,7 +21,10 @@ export const jsonValueSchema: z.ZodType<JsonValue> = z.lazy(() =>
   ]),
 );
 
-export const jsonObjectSchema: z.ZodType<JsonObject> = z.record(z.string(), jsonValueSchema);
+export const jsonObjectSchema: z.ZodType<JsonObject, JsonObject> = z.record(
+  z.string(),
+  jsonValueSchema,
+);
 
 const LOCALHOST_HOSTNAMES = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 
@@ -38,7 +41,6 @@ export function isLocalhostUrl(value: string): boolean {
 }
 
 export const localhostUrlSchema = z
-  .string()
   .url()
   .refine(isLocalhostUrl, "URL must target localhost or 127.0.0.1 over http/https");
 

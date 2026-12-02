@@ -8,6 +8,7 @@ import {
   type RunEvent,
   type RunToolExecutor,
   type RunToolPermission,
+  type ApprovalHandler,
 } from "./agent-runner.js";
 import type { ChatEvent, ChatRequest, ModelBackend } from "./backend.js";
 import { RequestAbortedError } from "./backend-errors.js";
@@ -98,6 +99,7 @@ interface SetupOptions {
   readonly systemPrompt?: string;
   readonly numCtx?: number;
   readonly replyReserve?: number;
+  readonly approve?: ApprovalHandler;
 }
 
 const queues: InMemoryJobQueue[] = [];
@@ -200,6 +202,7 @@ function setup(options: SetupOptions): {
     tools,
     numCtx: options.numCtx ?? 4096,
     replyReserve: options.replyReserve ?? 1024,
+    approve: options.approve,
   });
   return { runner, agentId, runs, steps, executed };
 }
@@ -286,6 +289,107 @@ describe("AgentRunner", () => {
     await collect(await runner.start({ agentId, input: "x" }));
     expect(executed).toEqual([]);
     expect(requests[1]?.messages.at(-1)?.content).toContain("needs approval");
+  });
+
+  it("pauses for approval, runs the write tool once approved and records the steps", async () => {
+    const { backend, requests } = scriptedBackend([
+      { toolCalls: [{ name: "writer", arguments: { name: "a.txt" } }] },
+      { content: "saved" },
+    ]);
+    const seen: (string | undefined)[] = [];
+    const holder: { runs?: Map<string, Run> } = {};
+    const approve: ApprovalHandler = (request) => {
+      seen.push(holder.runs?.get(request.runId)?.status);
+      return Promise.resolve({ approved: true });
+    };
+    const ctx = setup({ backend, tools: ["writer"], permissions: { writer: "write" }, approve });
+    holder.runs = ctx.runs;
+    const run = await ctx.runner.start({ agentId: ctx.agentId, input: "x" });
+    const events = await collect(run);
+
+    expect(seen).toEqual(["waiting_approval"]);
+    expect(ctx.executed).toEqual(["writer"]);
+    expect(events.map((event) => event.type)).toEqual(
+      expect.arrayContaining(["approval_required", "approval_result"]),
+    );
+    expect(ctx.runs.get(run.runId)).toMatchObject({ status: "succeeded", output: "saved" });
+    expect(ctx.steps.map((step) => step.type)).toEqual([
+      "model",
+      "approval",
+      "approval",
+      "tool_result",
+      "model",
+    ]);
+    expect(
+      ctx.steps.filter((step) => step.type === "approval").map((step) => step.payload),
+    ).toEqual([
+      { state: "requested", name: "writer", arguments: { name: "a.txt" } },
+      { state: "approved", name: "writer" },
+    ]);
+    expect(requests[1]?.messages.at(-1)?.content).toBe("result of writer");
+  });
+
+  it("tells the model when the user does not approve a write tool", async () => {
+    const { backend, requests } = scriptedBackend([
+      { toolCalls: [{ name: "writer", arguments: {} }] },
+      { content: "ok, skipped" },
+    ]);
+    const approve: ApprovalHandler = () => Promise.resolve({ approved: false, reason: "Not now." });
+    const ctx = setup({ backend, tools: ["writer"], permissions: { writer: "write" }, approve });
+    const run = await ctx.runner.start({ agentId: ctx.agentId, input: "x" });
+    await collect(run);
+
+    expect(ctx.executed).toEqual([]);
+    const toolMessage = requests[1]?.messages.at(-1)?.content;
+    expect(toolMessage).toContain("did not approve");
+    expect(toolMessage).toContain("Not now.");
+    expect(ctx.runs.get(run.runId)?.status).toBe("succeeded");
+    expect(
+      ctx.steps.filter((step) => step.type === "approval").map((step) => step.payload),
+    ).toEqual([
+      { state: "requested", name: "writer", arguments: {} },
+      { state: "denied", name: "writer", reason: "Not now." },
+    ]);
+  });
+
+  it("cancels a run that is waiting for approval", async () => {
+    const { backend } = scriptedBackend([{ toolCalls: [{ name: "writer", arguments: {} }] }]);
+    const approve: ApprovalHandler = (request) =>
+      new Promise<never>((_resolve, reject) => {
+        request.signal.addEventListener("abort", () => {
+          reject(new RequestAbortedError("Approval aborted", undefined));
+        });
+      });
+    const ctx = setup({ backend, tools: ["writer"], permissions: { writer: "write" }, approve });
+    const run = await ctx.runner.start({ agentId: ctx.agentId, input: "x" });
+    const events: RunEvent[] = [];
+    for await (const event of run.events) {
+      events.push(event);
+      if (event.type === "approval_required") {
+        run.cancel("test");
+      }
+    }
+    expect(events.at(-1)).toMatchObject({ type: "error", code: "cancelled" });
+    expect(ctx.runs.get(run.runId)?.status).toBe("cancelled");
+    expect(ctx.executed).toEqual([]);
+  });
+
+  it("never runs dangerous tools, even with an approval handler", async () => {
+    const { backend, requests } = scriptedBackend([
+      { toolCalls: [{ name: "wipe", arguments: {} }] },
+      { content: "ok" },
+    ]);
+    const asked: string[] = [];
+    const approve: ApprovalHandler = (request) => {
+      asked.push(request.name);
+      return Promise.resolve({ approved: true });
+    };
+    const ctx = setup({ backend, tools: ["wipe"], permissions: { wipe: "dangerous" }, approve });
+    await collect(await ctx.runner.start({ agentId: ctx.agentId, input: "x" }));
+
+    expect(asked).toEqual([]);
+    expect(ctx.executed).toEqual([]);
+    expect(requests[1]?.messages.at(-1)?.content).toContain("not allowed to run");
   });
 
   it("fails the run when the step cap is reached", async () => {

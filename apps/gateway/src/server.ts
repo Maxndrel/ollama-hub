@@ -8,8 +8,10 @@ import {
   createCurrentTimeTool,
   createFetchUrlTool,
   createReadFileTool,
+  createWriteNoteTool,
 } from "@hub/tools";
 import { GATEWAY_VERSION, createApp } from "./app.js";
+import { ApprovalBroker } from "./approval-broker.js";
 import { ConfigError, EnvValidationError, parseGatewayEnv, requireAuthToken } from "./env.js";
 import { describeError } from "./errors.js";
 import { createLogger } from "./logger.js";
@@ -68,7 +70,10 @@ async function main(): Promise<void> {
     createCurrentTimeTool(),
     createReadFileTool({ root: resolveDbPath(env.TOOLS_SANDBOX_DIR) }),
     createFetchUrlTool(),
+    createWriteNoteTool({ root: resolveDbPath(env.TOOLS_SANDBOX_DIR) }),
   ]);
+
+  const approvals = new ApprovalBroker({ timeoutMs: env.APPROVAL_TIMEOUT_MS });
 
   const runner = new AgentRunner({
     backend,
@@ -81,6 +86,7 @@ async function main(): Promise<void> {
     numCtx: env.NUM_CTX,
     replyReserve: env.REPLY_RESERVE,
     jobTimeoutMs: env.JOB_TIMEOUT_MS,
+    approve: approvals.handler,
     onError: (error, context) => {
       logger.error("run failed unexpectedly", {
         runId: context.runId,
@@ -108,6 +114,7 @@ async function main(): Promise<void> {
     tools,
     runner,
     runs: database.storage.runs,
+    approvals,
   });
 
   // Runs left queued or running by a previous process can never finish. Fail them

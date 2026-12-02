@@ -26,7 +26,7 @@ export interface ToolSpec<A> {
   readonly permission: ToolPermission;
   /** JSON Schema sent to the model. Keep it in sync with `argsSchema`. */
   readonly parameters: Readonly<Record<string, unknown>>;
-  readonly argsSchema: z.ZodType<A, z.ZodTypeDef, unknown>;
+  readonly argsSchema: z.ZodType<A>;
   execute(args: A, signal?: AbortSignal): Promise<string>;
 }
 

@@ -70,6 +70,7 @@ describe("@hub/gateway", () => {
 
   it("applies env defaults and rejects invalid values", () => {
     expect(parseGatewayEnv({})).toEqual({
+      APPROVAL_TIMEOUT_MS: 120000,
       GATEWAY_PORT: 8787,
       DB_PATH: "./data/hub.db",
       OLLAMA_URL: "http://127.0.0.1:11434",

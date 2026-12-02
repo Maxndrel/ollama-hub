@@ -6,6 +6,7 @@ const LINKS = [
   { to: "/chat", label: "Chat", end: false },
   { to: "/models", label: "Models", end: false },
   { to: "/agents", label: "Agents", end: false },
+  { to: "/runs", label: "Runs", end: false },
   { to: "/settings", label: "Settings", end: false },
 ] as const;
 

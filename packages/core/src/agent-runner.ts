@@ -31,6 +31,20 @@ export interface RunToolExecutor {
   execute(name: string, args: unknown, signal: AbortSignal): Promise<RunToolResult>;
 }
 
+/** What the runner asks the host before it runs a "write" tool. */
+export interface ApprovalRequest {
+  readonly runId: string;
+  readonly name: string;
+  readonly arguments: JsonValue;
+  /** Aborted when the run is cancelled. Reject with RequestAbortedError when it fires. */
+  readonly signal: AbortSignal;
+}
+
+export type ApprovalDecision =
+  { readonly approved: true } | { readonly approved: false; readonly reason: string };
+
+export type ApprovalHandler = (request: ApprovalRequest) => Promise<ApprovalDecision>;
+
 export type RunEvent =
   | { readonly type: "run"; readonly runId: string }
   | { readonly type: "queued"; readonly jobId: string; readonly position: number }
@@ -44,6 +58,13 @@ export type RunEvent =
       readonly name: string;
       readonly ok: boolean;
       readonly content: string;
+    }
+  | { readonly type: "approval_required"; readonly name: string; readonly arguments: JsonValue }
+  | {
+      readonly type: "approval_result";
+      readonly name: string;
+      readonly approved: boolean;
+      readonly reason?: string;
     }
   | {
       readonly type: "done";
@@ -98,6 +119,11 @@ export interface AgentRunnerOptions {
   /** Tokens kept free for each model reply. */
   readonly replyReserve: number;
   readonly jobTimeoutMs?: number | null | undefined;
+  /**
+   * Decides whether a "write" tool may run. Without it, write tools are refused.
+   * The queue lane stays held while this waits, so the handler should enforce a timeout.
+   */
+  readonly approve?: ApprovalHandler | undefined;
   /** Called for unexpected failures only. */
   readonly onError?: ((error: unknown, context: { readonly runId: string }) => void) | undefined;
 }
@@ -143,6 +169,7 @@ export class AgentRunner {
   private readonly replyReserve: number;
   private readonly jobTimeoutMs: number | null | undefined;
   private readonly onError: AgentRunnerOptions["onError"];
+  private readonly approve: AgentRunnerOptions["approve"];
   private readonly active = new Map<string, JobHandle<RunOutcome>>();
 
   public constructor(options: AgentRunnerOptions) {
@@ -165,6 +192,7 @@ export class AgentRunner {
     this.replyReserve = options.replyReserve;
     this.jobTimeoutMs = options.jobTimeoutMs;
     this.onError = options.onError;
+    this.approve = options.approve;
   }
 
   /**
@@ -383,7 +411,7 @@ export class AgentRunner {
                 ok: false,
                 content: `Too many tool calls in one step. At most ${String(MAX_CALLS_PER_STEP)} are allowed.`,
               }
-            : await this.runTool(call, plan.allowed, context.signal);
+            : await this.runTool(call, plan, context.signal);
         const toolMs = Math.round(performance.now() - toolStarted);
         plan.channel.push({
           type: "tool_result",
@@ -450,9 +478,10 @@ export class AgentRunner {
 
   private async runTool(
     call: ToolCallRequest,
-    allowed: ReadonlySet<string>,
+    plan: RunPlan,
     signal: AbortSignal,
   ): Promise<RunToolResult> {
+    const { allowed } = plan;
     if (!allowed.has(call.name)) {
       const available = [...allowed].join(", ");
       return {
@@ -464,20 +493,78 @@ export class AgentRunner {
     if (permission === undefined) {
       return { ok: false, content: `Unknown tool "${call.name}".` };
     }
-    if (permission !== "read") {
-      return {
-        ok: false,
-        content: `The tool "${call.name}" needs approval, which is not available yet.`,
-      };
+    if (permission === "dangerous") {
+      return { ok: false, content: `The tool "${call.name}" is not allowed to run.` };
+    }
+    if (permission === "write") {
+      const approve = this.approve;
+      if (approve === undefined) {
+        return {
+          ok: false,
+          content: `The tool "${call.name}" needs approval, which is not available yet.`,
+        };
+      }
+      const decision = await this.askApproval(approve, call, plan, signal);
+      if (!decision.approved) {
+        return {
+          ok: false,
+          content: `The user did not approve "${call.name}": ${decision.reason}`,
+        };
+      }
     }
     return this.tools.execute(call.name, call.arguments, signal);
   }
 
+  /** Pauses the run until the host answers. Both sides are saved as steps, so a viewer can read them. */
+  private async askApproval(
+    approve: ApprovalHandler,
+    call: ToolCallRequest,
+    plan: RunPlan,
+    signal: AbortSignal,
+  ): Promise<ApprovalDecision> {
+    const args = toJson(call.arguments);
+    // The step goes in first, so a viewer that sees "waiting" can always find the question.
+    await this.saveStep(
+      plan.runId,
+      "approval",
+      { state: "requested", name: call.name, arguments: args },
+      null,
+    );
+    await this.runs.update(plan.runId, { status: "waiting_approval" });
+    plan.channel.push({ type: "approval_required", name: call.name, arguments: args });
+
+    const started = performance.now();
+    const decision = await approve({
+      runId: plan.runId,
+      name: call.name,
+      arguments: args,
+      signal,
+    });
+    const waitedMs = Math.round(performance.now() - started);
+
+    await this.runs.update(plan.runId, { status: "running" });
+    await this.saveStep(
+      plan.runId,
+      "approval",
+      decision.approved
+        ? { state: "approved", name: call.name }
+        : { state: "denied", name: call.name, reason: decision.reason },
+      waitedMs,
+    );
+    plan.channel.push({
+      type: "approval_result",
+      name: call.name,
+      approved: decision.approved,
+      ...(decision.approved ? {} : { reason: decision.reason }),
+    });
+    return decision;
+  }
+
   private async saveStep(
     runId: string,
-    type: "model" | "tool_result",
+    type: "model" | "tool_result" | "approval",
     payload: JsonValue,
-    durationMs: number,
+    durationMs: number | null,
   ): Promise<void> {
     // A null result means the run was deleted mid-flight; the loop just finishes quietly.
     await this.runs.addStep({ runId, type, payload, durationMs });
