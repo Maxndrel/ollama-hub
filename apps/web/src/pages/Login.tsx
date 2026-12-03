@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Navigate } from "react-router-dom";
+import { LaneMark } from "../components/LaneMark";
 import { ApiError } from "../lib/api";
 import { useAuth } from "../lib/auth";
 
@@ -33,34 +34,42 @@ export function Login(): React.ReactNode {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-4">
+    <div className="flex min-h-screen items-center justify-center p-6">
       <form
         onSubmit={(event) => {
           void onSubmit(event);
         }}
-        className="w-full max-w-sm space-y-4 rounded-lg border border-slate-800 bg-slate-900 p-6"
+        className="w-full max-w-sm space-y-8"
       >
-        <h1 className="text-lg font-semibold">Ollama Hub</h1>
-        <label className="block text-sm">
-          <span className="mb-1 block text-slate-300">Access token</span>
-          <input
-            type="password"
-            value={token}
-            onChange={(event) => {
-              setTokenValue(event.target.value);
-            }}
-            autoComplete="current-password"
-            className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2"
-          />
-        </label>
-        {error !== null && <p className="text-sm text-red-400">{error}</p>}
-        <button
-          type="submit"
-          disabled={busy || token.trim() === ""}
-          className="w-full rounded bg-sky-500 px-3 py-2 font-medium text-slate-950 disabled:opacity-50"
-        >
-          Log in
-        </button>
+        <div className="space-y-3">
+          <LaneMark className="h-4 w-10 text-orchid" />
+          <h1 className="text-4xl font-semibold tracking-tight">Ollama Hub</h1>
+          <p className="font-serif text-lg leading-relaxed text-slate-300">
+            Chat with your local models and run agents on this machine.
+          </p>
+        </div>
+        <div className="space-y-4">
+          <label className="block">
+            <span className="mb-1.5 block text-sm text-slate-300">Access token</span>
+            <input
+              type="password"
+              value={token}
+              onChange={(event) => {
+                setTokenValue(event.target.value);
+              }}
+              autoComplete="current-password"
+              className="w-full rounded-lg border border-rule bg-panel px-3 py-3 text-base"
+            />
+          </label>
+          {error !== null && <p className="text-sm text-flare">{error}</p>}
+          <button
+            type="submit"
+            disabled={busy || token.trim() === ""}
+            className="min-h-12 w-full rounded-lg bg-orchid px-3 py-3 font-semibold text-ink disabled:opacity-50"
+          >
+            Log in
+          </button>
+        </div>
       </form>
     </div>
   );

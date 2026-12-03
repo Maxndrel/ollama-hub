@@ -1,5 +1,80 @@
 @import "tailwindcss";
 
-html {
-  color-scheme: dark;
+@theme {
+  --font-sans: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Literata Variable", ui-serif, Georgia, serif;
+
+  --color-ink: #12122a;
+  --color-panel: #1b1b3a;
+  --color-rule: #2e2e5c;
+  --color-paper: #eceaf7;
+  --color-orchid: #b79cff;
+  --color-mint: #7fe0a8;
+  --color-honey: #f2c14e;
+  --color-flare: #ff7a8a;
+  --color-honey-wash: #38301c;
+  --color-flare-wash: #3b1a35;
+
+  /* Existing pages use slate: tint it toward the ink palette. */
+  --color-slate-50: #f6f5fc;
+  --color-slate-100: #eceaf7;
+  --color-slate-200: #dddcee;
+  --color-slate-300: #c8c8e2;
+  --color-slate-400: #a8a8cf;
+  --color-slate-500: #8686ba;
+  --color-slate-600: #5d5d98;
+  --color-slate-700: #38386b;
+  --color-slate-800: #26264f;
+  --color-slate-900: #17173a;
+  --color-slate-950: #0c0c22;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background: var(--color-ink);
+  }
+  body {
+    background: var(--color-ink);
+    color: var(--color-paper);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-orchid);
+    outline-offset: 2px;
+  }
+}
+
+@keyframes lane-in {
+  from {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+.lane-in {
+  animation: lane-in 450ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.sheet-in {
+  animation: sheet-in 220ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lane-in,
+  .sheet-in {
+    animation: none;
+  }
 }
