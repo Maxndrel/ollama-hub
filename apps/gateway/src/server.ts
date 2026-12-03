@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { serve } from "@hono/node-server";
 import { OllamaBackend } from "@hub/backends";
@@ -75,6 +77,13 @@ async function main(): Promise<void> {
 
   const approvals = new ApprovalBroker({ timeoutMs: env.APPROVAL_TIMEOUT_MS });
 
+  const webRoot = env.WEB_DIST_DIR === undefined ? undefined : resolveDbPath(env.WEB_DIST_DIR);
+  if (webRoot !== undefined && !existsSync(join(webRoot, "index.html"))) {
+    throw new ConfigError(
+      `WEB_DIST_DIR is set but ${join(webRoot, "index.html")} does not exist. Run: pnpm --filter @hub/web build`,
+    );
+  }
+
   const runner = new AgentRunner({
     backend,
     queue,
@@ -116,6 +125,7 @@ async function main(): Promise<void> {
     runner,
     runs: database.storage.runs,
     approvals,
+    webRoot,
   });
 
   // Runs left queued or running by a previous process can never finish. Fail them

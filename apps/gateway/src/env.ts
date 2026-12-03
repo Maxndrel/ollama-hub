@@ -47,6 +47,8 @@ const gatewayEnvSchema = z
     CHAT_RATE_PER_MINUTE: z.coerce.number().min(1).max(100_000).default(30),
     /** Folder the read_file tool may read from. Relative paths resolve like DB_PATH. */
     TOOLS_SANDBOX_DIR: z.string().min(1).default("./data/sandbox"),
+    /** Folder holding the built web app (apps/web/dist). Unset means the gateway serves only the API. */
+    WEB_DIST_DIR: z.preprocess((value) => (value === "" ? undefined : value), z.string().min(1).optional()),
     /** IANA zone name such as Africa/Lagos. Unset means the machine's own zone. */
     HUB_TIME_ZONE: z.preprocess(
       (value) => (value === "" ? undefined : value),

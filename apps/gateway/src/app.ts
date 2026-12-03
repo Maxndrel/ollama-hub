@@ -1,4 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join, relative } from "node:path";
+import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import type { AgentRepo, BackendHealth, ChatService, JobQueue, ModelBackend } from "@hub/core";
@@ -52,6 +55,8 @@ export interface CreateAppOptions {
   readonly runner?: RunControl | undefined;
   readonly runs?: RunReader | undefined;
   readonly approvals?: ApprovalDecider | undefined;
+  /** Folder with the built web app. When set, the gateway serves it and falls back to index.html. */
+  readonly webRoot?: string | undefined;
 }
 
 async function healthWithin(backend: ModelBackend, ms: number): Promise<BackendHealth> {
@@ -91,10 +96,20 @@ async function describeBackend(backend: ModelBackend): Promise<Record<string, un
   return { ok: true, version: health.version, running };
 }
 
+function isServerPath(path: string): boolean {
+  return path === "/health" || path === "/api" || path.startsWith("/api/");
+}
+
+const FILE_EXTENSION = /\.[A-Za-z0-9]+$/;
+
 export function createApp(options: CreateAppOptions = {}): Hono<AppEnv> {
   const logger = options.logger ?? silentLogger;
   const corsOrigins = options.corsOrigins ?? [];
   const app = new Hono<AppEnv>();
+  const indexHtml =
+    options.webRoot === undefined
+      ? undefined
+      : readFileSync(join(options.webRoot, "index.html"), "utf8");
 
   app.use("*", async (c, next) => {
     const incoming = c.req.header("x-request-id");
@@ -223,12 +238,38 @@ export function createApp(options: CreateAppOptions = {}): Hono<AppEnv> {
     registerToolRoutes(app, options.tools);
   }
 
-  app.notFound((c) =>
-    c.json(
+  if (options.webRoot !== undefined) {
+    app.use(
+      "*",
+      serveStatic({
+        root: relative(process.cwd(), options.webRoot) || ".",
+        onFound: (path, c) => {
+          // Built assets have hashed names. Everything else must be rechecked, so updates arrive.
+          c.header(
+            "Cache-Control",
+            path.includes("/assets/") ? "public, max-age=31536000, immutable" : "no-cache",
+          );
+        },
+      }),
+    );
+  }
+
+  app.notFound((c) => {
+    const path = c.req.path;
+    if (
+      indexHtml !== undefined &&
+      c.req.method === "GET" &&
+      !isServerPath(path) &&
+      !FILE_EXTENSION.test(path)
+    ) {
+      c.header("Cache-Control", "no-cache");
+      return c.html(indexHtml);
+    }
+    return c.json(
       { error: { code: "not_found", message: "Route not found", requestId: c.get("requestId") } },
       404,
-    ),
-  );
+    );
+  });
 
   app.onError((error, c) => {
     const apiError = toApiError(error);
