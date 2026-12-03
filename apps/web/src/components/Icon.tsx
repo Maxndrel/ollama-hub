@@ -19,7 +19,13 @@ export type IconName =
   | "wrench"
   | "alert"
   | "plus"
-  | "send";
+  | "send"
+  | "sparkles"
+  | "edit"
+  | "trash"
+  | "download"
+  | "history"
+  | "chevron";
 
 const PATHS: Record<IconName, React.ReactNode> = {
   status: <path d="M22 12h-4l-3 9L9 3l-3 9H2" />,
@@ -88,6 +94,26 @@ const PATHS: Record<IconName, React.ReactNode> = {
   ),
   plus: <path d="M5 12h14M12 5v14" />,
   send: <path d="m22 2-7 20-4-9-9-4zM22 2 11 13" />,
+  sparkles: (
+    <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3z" />
+  ),
+  edit: (
+    <>
+      <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z" />
+      <path d="m15 5 4 4" />
+    </>
+  ),
+  trash: (
+    <path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6" />
+  ),
+  download: <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" />,
+  history: (
+    <>
+      <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+      <path d="M3 3v5h5M12 7v5l4 2" />
+    </>
+  ),
+  chevron: <path d="m6 9 6 6 6-6" />,
 };
 
 export function Icon({

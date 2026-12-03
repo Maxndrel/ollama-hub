@@ -9,6 +9,8 @@ import {
 } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ConversationList } from "../components/ConversationList";
+import { Icon } from "../components/Icon";
+import { buttonClass, FIELD } from "../components/ui";
 import { ApiError } from "../lib/api";
 import { getConversation, streamChat, type StoredMessage, type StreamEvent } from "../lib/chat-api";
 
@@ -28,6 +30,12 @@ const PHASE_LABEL: Record<Phase, string> = {
   starting: "Loading the model…",
   generating: "Generating…",
 };
+
+const STARTERS = [
+  "What can you help me with?",
+  "Explain this error message to me in plain words.",
+  "Draft a polite email declining a meeting.",
+] as const;
 
 function describeError(caught: unknown): string {
   if (caught instanceof ApiError) {
@@ -70,6 +78,23 @@ function fromStored(messages: readonly StoredMessage[]): ChatMessage[] {
   return result;
 }
 
+function Thinking({ label }: { readonly label: string }): React.ReactNode {
+  return (
+    <span className="flex items-center gap-2.5 text-sm text-slate-300">
+      <span aria-hidden="true" className="flex gap-1">
+        {[0, 1, 2].map((dot) => (
+          <span
+            key={dot}
+            className="h-1.5 w-1.5 rounded-full bg-ember motion-safe:animate-bounce"
+            style={{ animationDelay: `${String(dot * 150)}ms` }}
+          />
+        ))}
+      </span>
+      {label}
+    </span>
+  );
+}
+
 export function Chat(): React.ReactNode {
   const { conversationId } = useParams();
   const navigate = useNavigate();
@@ -79,6 +104,7 @@ export function Chat(): React.ReactNode {
   const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
+  const [listOpen, setListOpen] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
   const streamingIdRef = useRef<string | null>(null);
@@ -230,39 +256,107 @@ export function Chat(): React.ReactNode {
   }
 
   return (
-    <div className="flex h-[calc(100dvh-7rem)] flex-col gap-4 md:h-[calc(100dvh-4rem)] md:flex-row">
-      <ConversationList activeId={conversationId} />
+    <div className="flex h-[calc(100dvh-10rem)] flex-col gap-3 md:h-[calc(100dvh-7.5rem)] md:flex-row md:gap-4">
+      <button
+        type="button"
+        aria-expanded={listOpen}
+        onClick={() => {
+          setListOpen((open) => !open);
+        }}
+        className={`${buttonClass("secondary")} justify-between md:hidden`}
+      >
+        <span className="flex items-center gap-2">
+          <Icon name="history" className="h-4 w-4" />
+          Conversations
+        </span>
+        <Icon
+          name="chevron"
+          className={`h-4 w-4 transition-transform ${listOpen ? "rotate-180" : ""}`}
+        />
+      </button>
+      <div className={`${listOpen ? "block" : "hidden"} md:block`}>
+        <ConversationList
+          activeId={conversationId}
+          onPick={() => {
+            setListOpen(false);
+          }}
+        />
+      </div>
 
-      <section className="flex min-h-0 flex-1 flex-col rounded-lg border border-slate-800 bg-slate-900">
-        <div className="flex-1 space-y-4 overflow-y-auto p-4">
+      <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-rule bg-panel/60 backdrop-blur-sm">
+        <div className="flex-1 space-y-5 overflow-y-auto p-4 md:p-6">
           {messages.length === 0 && !busy && (
-            <p className="text-sm text-slate-400">Ask something to start a conversation.</p>
+            <div className="rise mx-auto flex h-full max-w-md flex-col items-center justify-center gap-5 text-center">
+              <span className="grid h-16 w-16 place-items-center rounded-3xl bg-ember/15 text-ember ring-1 ring-ember/30">
+                <Icon name="sparkles" className="h-8 w-8" />
+              </span>
+              <div className="space-y-1">
+                <h1 className="text-2xl font-semibold">Ask something to start a conversation.</h1>
+                <p className="font-serif text-slate-300">Your messages stay on this machine.</p>
+              </div>
+              <div className="flex flex-wrap justify-center gap-2">
+                {STARTERS.map((starter) => (
+                  <button
+                    key={starter}
+                    type="button"
+                    onClick={() => {
+                      setDraft(starter);
+                    }}
+                    className="rounded-full border border-rule bg-raised/60 px-3.5 py-1.5 text-sm text-slate-200 transition hover:border-ember/60 hover:text-paper"
+                  >
+                    {starter}
+                  </button>
+                ))}
+              </div>
+            </div>
           )}
           {messages.map((message, index) => {
             const isLast = index === messages.length - 1;
-            const waiting =
-              busy && isLast && message.role === "assistant" && message.content === "";
+            const isUser = message.role === "user";
+            const waiting = busy && isLast && !isUser && message.content === "";
+            const streamingNow = busy && isLast && !isUser && message.content !== "";
             return (
               <div
                 key={message.key}
-                className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
+                className={`rise flex gap-3 ${isUser ? "justify-end" : "justify-start"}`}
               >
+                {isUser ? null : (
+                  <span className="mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ember/15 text-ember ring-1 ring-ember/30">
+                    <Icon name="cpu" className="h-4 w-4" />
+                  </span>
+                )}
                 <div
-                  className={`max-w-[85%] rounded-lg px-3 py-2 text-sm ${
-                    message.role === "user" ? "bg-sky-600 text-white" : "bg-slate-800"
+                  className={`max-w-[88%] rounded-2xl px-4 py-3 md:max-w-[75%] ${
+                    isUser
+                      ? "rounded-br-md bg-gradient-to-br from-ember to-gold text-ink"
+                      : "rounded-bl-md border border-rule bg-raised/70"
                   }`}
                 >
                   {waiting ? (
-                    <span className="animate-pulse text-slate-400">{PHASE_LABEL[phase]}</span>
+                    <Thinking label={PHASE_LABEL[phase]} />
                   ) : (
-                    <p className="break-words whitespace-pre-wrap">{message.content}</p>
+                    <p
+                      className={`break-words whitespace-pre-wrap ${
+                        isUser
+                          ? "text-sm font-medium"
+                          : "max-w-[68ch] font-serif text-base leading-relaxed"
+                      }`}
+                    >
+                      {message.content}
+                      {streamingNow ? (
+                        <span
+                          aria-hidden="true"
+                          className="ml-1 inline-block h-4 w-1.5 translate-y-0.5 rounded-sm bg-ember motion-safe:animate-pulse"
+                        />
+                      ) : null}
+                    </p>
                   )}
                   {(message.stopped || message.tokensPerSecond !== null) && (
-                    <p className="mt-1 text-xs text-slate-400">
-                      {message.stopped ? "stopped early" : ""}
-                      {message.tokensPerSecond !== null
-                        ? `${message.tokensPerSecond.toFixed(1)} tok/s`
-                        : ""}
+                    <p className="mt-2 flex gap-3 text-xs text-slate-400">
+                      {message.stopped ? <span>stopped early</span> : null}
+                      {message.tokensPerSecond !== null ? (
+                        <span>{message.tokensPerSecond.toFixed(1)} tok/s</span>
+                      ) : null}
                     </p>
                   )}
                 </div>
@@ -272,9 +366,13 @@ export function Chat(): React.ReactNode {
           <div ref={bottomRef} />
         </div>
 
-        {error !== null && <p className="px-4 pb-2 text-sm text-red-400">{error}</p>}
+        {error !== null && (
+          <p role="alert" className="mx-4 mb-2 rounded-xl bg-flare/15 p-3 text-sm text-flare">
+            {error}
+          </p>
+        )}
 
-        <form onSubmit={onSubmit} className="flex gap-2 border-t border-slate-800 p-3">
+        <form onSubmit={onSubmit} className="flex items-end gap-2 border-t border-rule p-3">
           <textarea
             value={draft}
             onChange={(event) => {
@@ -283,7 +381,7 @@ export function Chat(): React.ReactNode {
             onKeyDown={onKeyDown}
             rows={2}
             placeholder="Message (Enter to send, Shift+Enter for a new line)"
-            className="flex-1 resize-none rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+            className={`${FIELD} resize-none`}
           />
           {busy ? (
             <button
@@ -291,17 +389,19 @@ export function Chat(): React.ReactNode {
               onClick={() => {
                 abortRef.current?.abort();
               }}
-              className="self-end rounded bg-red-500 px-4 py-2 text-sm font-medium text-white"
+              className={`${buttonClass("secondary")} min-h-11 border-flare/60 text-flare`}
             >
-              Stop
+              <Icon name="stop" className="h-4 w-4" />
+              <span className="sr-only sm:not-sr-only">Stop</span>
             </button>
           ) : (
             <button
               type="submit"
               disabled={draft.trim() === ""}
-              className="self-end rounded bg-sky-500 px-4 py-2 text-sm font-medium text-slate-950 disabled:opacity-50"
+              className={`${buttonClass("primary")} min-h-11`}
             >
-              Send
+              <Icon name="send" className="h-4 w-4" />
+              <span className="sr-only sm:not-sr-only">Send</span>
             </button>
           )}
         </form>

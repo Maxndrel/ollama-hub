@@ -6,9 +6,9 @@ import { Chat } from "./pages/Chat";
 import { Home } from "./pages/Home";
 import { Login } from "./pages/Login";
 import { Models } from "./pages/Models";
-import { Placeholder } from "./pages/Placeholder";
 import { RunDetail } from "./pages/RunDetail";
 import { Runs } from "./pages/Runs";
+import { Settings } from "./pages/Settings";
 
 function RequireAuth(): React.ReactNode {
   const { authed } = useAuth();
@@ -27,7 +27,7 @@ export function App(): React.ReactNode {
           <Route path="agents" element={<Agents />} />
           <Route path="runs" element={<Runs />} />
           <Route path="runs/:runId" element={<RunDetail />} />
-          <Route path="settings" element={<Placeholder title="Settings" note="Not built yet." />} />
+          <Route path="settings" element={<Settings />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

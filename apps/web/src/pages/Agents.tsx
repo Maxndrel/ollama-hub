@@ -1,15 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { Icon } from "../components/Icon";
+import { buttonClass, FIELD, PageHeader, Panel, Timeline, TimelineItem } from "../components/ui";
 import {
   createAgent,
   deleteAgent,
   listAgents,
   listAgentVersions,
+  listTools,
   updateAgent,
   type AgentEntry,
   type AgentInput,
 } from "../lib/agents-api";
-import { listTools } from "../lib/agents-api";
 import { listModels } from "../lib/models-api";
 
 const MAX_TOOLS = 5;
@@ -17,6 +19,10 @@ const MAX_TOOLS = 5;
 const EMPTY_INPUT: AgentInput = { name: "", model: "", systemPrompt: "", maxSteps: 5, tools: [] };
 
 type Editing = { readonly kind: "new" } | { readonly kind: "edit"; readonly entry: AgentEntry };
+
+function Chip({ children }: { readonly children: React.ReactNode }): React.ReactNode {
+  return <span className="rounded-full bg-ink/70 px-2.5 py-0.5 text-xs text-slate-300">{children}</span>;
+}
 
 function AgentForm({
   initial,
@@ -47,11 +53,10 @@ function AgentForm({
   const stepsValid = Number.isInteger(steps) && steps >= 1 && steps <= 20;
   const canSave = name.trim() !== "" && model.trim() !== "" && stepsValid && !saving;
   const missingModel = installedKnown && model.trim() !== "" && !installed.includes(model.trim());
-  const inputClass = "w-full rounded border border-slate-700 bg-slate-900 px-3 py-1.5 text-sm";
 
   return (
     <form
-      className="space-y-3 rounded border border-slate-800 bg-slate-900 p-4"
+      className="page-in space-y-5 rounded-2xl border border-ember/40 bg-panel/80 p-5 backdrop-blur-sm"
       onSubmit={(event) => {
         event.preventDefault();
         if (canSave) {
@@ -66,7 +71,7 @@ function AgentForm({
       }}
     >
       <div>
-        <label htmlFor="agent-name" className="mb-1 block text-sm font-medium">
+        <label htmlFor="agent-name" className="mb-1.5 block text-sm font-medium">
           Name
         </label>
         <input
@@ -76,11 +81,11 @@ function AgentForm({
           onChange={(event) => {
             setName(event.target.value);
           }}
-          className={inputClass}
+          className={FIELD}
         />
       </div>
       <div>
-        <label htmlFor="agent-model" className="mb-1 block text-sm font-medium">
+        <label htmlFor="agent-model" className="mb-1.5 block text-sm font-medium">
           Model
         </label>
         <input
@@ -91,7 +96,7 @@ function AgentForm({
             setModel(event.target.value);
           }}
           placeholder="for example qwen3:1.7b"
-          className={inputClass}
+          className={FIELD}
         />
         <datalist id="installed-models">
           {installed.map((installedName) => (
@@ -99,14 +104,14 @@ function AgentForm({
           ))}
         </datalist>
         {missingModel ? (
-          <p className="mt-1 text-xs text-amber-300">
+          <p className="mt-1.5 text-xs text-gold">
             This model is not installed yet. You can save, but download it on the Models page before
             running the agent.
           </p>
         ) : null}
       </div>
       <div>
-        <label htmlFor="agent-prompt" className="mb-1 block text-sm font-medium">
+        <label htmlFor="agent-prompt" className="mb-1.5 block text-sm font-medium">
           System prompt
         </label>
         <textarea
@@ -117,44 +122,47 @@ function AgentForm({
           onChange={(event) => {
             setSystemPrompt(event.target.value);
           }}
-          className={inputClass}
+          className={`${FIELD} font-serif`}
         />
       </div>
       <div>
-        <label htmlFor="agent-steps" className="mb-1 block text-sm font-medium">
+        <label htmlFor="agent-steps" className="mb-1.5 block text-sm font-medium">
           Max steps (1 to 20)
         </label>
-        <input
-          id="agent-steps"
-          value={maxSteps}
-          inputMode="numeric"
-          onChange={(event) => {
-            setMaxSteps(event.target.value);
-          }}
-          className={`${inputClass} w-24`}
-        />
+        <div className="w-28">
+          <input
+            id="agent-steps"
+            value={maxSteps}
+            inputMode="numeric"
+            onChange={(event) => {
+              setMaxSteps(event.target.value);
+            }}
+            className={FIELD}
+          />
+        </div>
         {stepsValid ? null : (
-          <p className="mt-1 text-xs text-red-300">Enter a whole number from 1 to 20.</p>
+          <p className="mt-1.5 text-xs text-flare">Enter a whole number from 1 to 20.</p>
         )}
       </div>
       <fieldset>
-        <legend className="mb-1 text-sm font-medium">
+        <legend className="mb-2 text-sm font-medium">
           Tools ({String(tools.length)} of {String(MAX_TOOLS)})
         </legend>
         {toolOptions.length === 0 ? (
           <p className="text-xs text-slate-400">No tools available.</p>
         ) : (
-          <ul className="space-y-1">
+          <ul className="grid gap-2 sm:grid-cols-2">
             {toolOptions.map((tool) => {
               const checked = tools.includes(tool.name);
               const full = !checked && tools.length >= MAX_TOOLS;
               return (
                 <li key={tool.name}>
-                  <label className="flex items-start gap-2 text-sm">
+                  <label className="flex h-full cursor-pointer items-start gap-3 rounded-xl border border-rule bg-ink/50 p-3 text-sm transition has-[:checked]:border-ember/60 has-[:checked]:bg-ember/10 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50">
                     <input
                       type="checkbox"
                       checked={checked}
                       disabled={full}
+                      className="mt-0.5 h-4 w-4 accent-ember"
                       onChange={() => {
                         setTools(
                           checked
@@ -164,8 +172,11 @@ function AgentForm({
                       }}
                     />
                     <span>
-                      {tool.name}
-                      <span className="block text-xs text-slate-400">{tool.description}</span>
+                      <span className="inline-flex items-center gap-1.5 font-medium">
+                        <Icon name="wrench" className="h-3.5 w-3.5 text-ember" />
+                        {tool.name}
+                      </span>
+                      <span className="mt-0.5 block text-xs text-slate-400">{tool.description}</span>
                     </span>
                   </label>
                 </li>
@@ -175,23 +186,16 @@ function AgentForm({
         )}
       </fieldset>
       {error === null ? null : (
-        <p role="alert" className="rounded bg-red-950 p-2 text-sm text-red-200">
+        <p role="alert" className="rounded-xl bg-flare/15 p-3 text-sm text-flare">
           {error}
         </p>
       )}
       <div className="flex gap-2">
-        <button
-          type="submit"
-          disabled={!canSave}
-          className="rounded bg-slate-700 px-3 py-1.5 text-sm disabled:opacity-50"
-        >
+        <button type="submit" disabled={!canSave} className={buttonClass("primary")}>
+          <Icon name="check" className="h-4 w-4" />
           {saving ? "Saving..." : "Save"}
         </button>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="rounded px-3 py-1.5 text-sm text-slate-300 hover:bg-slate-800"
-        >
+        <button type="button" onClick={onCancel} className={buttonClass("ghost")}>
           Cancel
         </button>
       </div>
@@ -209,29 +213,34 @@ function VersionHistory({ agentId }: { readonly agentId: string }): React.ReactN
     return <p className="text-sm text-slate-400">Loading history...</p>;
   }
   if (versions.isError) {
-    return <p className="text-sm text-red-300">Could not load history.</p>;
+    return <p className="text-sm text-flare">Could not load history.</p>;
   }
   return (
-    <ul className="space-y-1 text-sm text-slate-300">
+    <Timeline>
       {versions.data.map((version) => (
-        <li key={version.id}>
-          v{String(version.version)} · {version.model} · {String(version.maxSteps)} steps ·{" "}
-          {version.tools.length === 0 ? "no tools" : version.tools.join(", ")} ·{" "}
-          {new Date(version.createdAt).toLocaleString()}
-        </li>
+        <TimelineItem key={version.id} icon="clock" tone="muted">
+          <p className="text-sm font-semibold">v{String(version.version)}</p>
+          <p className="text-sm text-slate-300">
+            {version.model}, {String(version.maxSteps)} steps,{" "}
+            {version.tools.length === 0 ? "no tools" : version.tools.join(", ")}
+          </p>
+          <p className="text-xs text-slate-500">{new Date(version.createdAt).toLocaleString()}</p>
+        </TimelineItem>
       ))}
-    </ul>
+    </Timeline>
   );
 }
 
 function AgentRow({
   entry,
+  index,
   expanded,
   onEdit,
   onToggleHistory,
   onDelete,
 }: {
   readonly entry: AgentEntry;
+  readonly index: number;
   readonly expanded: boolean;
   readonly onEdit: () => void;
   readonly onToggleHistory: () => void;
@@ -239,42 +248,69 @@ function AgentRow({
 }): React.ReactNode {
   const { agent, version } = entry;
   return (
-    <li className="space-y-2 rounded border border-slate-800 bg-slate-900 p-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-medium">{agent.name}</p>
-          <p className="text-sm text-slate-400">
-            {version === null
-              ? "No version"
-              : `${version.model} · v${String(version.version)} · ${String(version.maxSteps)} steps`}
-          </p>
+    <li
+      className="rise space-y-3 rounded-2xl border border-rule bg-panel/60 p-4 transition hover:border-ember/40"
+      style={{ animationDelay: `${String(Math.min(index, 10) * 40)}ms` }}
+    >
+      <div className="flex flex-wrap items-center gap-4">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-ember/15 text-ember ring-1 ring-ember/30">
+          <Icon name="agents" className="h-5 w-5" />
+        </span>
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <p className="truncate text-base font-semibold">{agent.name}</p>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {version === null ? (
+              <Chip>No version</Chip>
+            ) : (
+              <>
+                <Chip>{version.model}</Chip>
+                <Chip>v{String(version.version)}</Chip>
+                <Chip>{String(version.maxSteps)} steps</Chip>
+                {version.tools.map((tool) => (
+                  <span
+                    key={tool}
+                    className="rounded-full bg-ember/15 px-2.5 py-0.5 text-xs text-ember"
+                  >
+                    {tool}
+                  </span>
+                ))}
+              </>
+            )}
+          </div>
         </div>
-        <button
-          type="button"
-          onClick={onEdit}
-          className="rounded px-3 py-1 text-sm text-slate-300 hover:bg-slate-800"
-        >
-          Edit
-        </button>
-        <button
-          type="button"
-          onClick={onToggleHistory}
-          className="rounded px-3 py-1 text-sm text-slate-300 hover:bg-slate-800"
-        >
-          {expanded ? "Hide history" : "History"}
-        </button>
-        <button
-          type="button"
-          onClick={onDelete}
-          className="rounded px-3 py-1 text-sm text-slate-300 hover:bg-slate-800"
-        >
-          Delete
-        </button>
+        <div className="flex flex-wrap gap-1">
+          <button type="button" onClick={onEdit} className={`${buttonClass("ghost")} min-h-9 px-3`}>
+            <Icon name="edit" className="h-4 w-4" />
+            Edit
+          </button>
+          <button
+            type="button"
+            onClick={onToggleHistory}
+            className={`${buttonClass("ghost")} min-h-9 px-3`}
+          >
+            <Icon name="history" className="h-4 w-4" />
+            {expanded ? "Hide history" : "History"}
+          </button>
+          <button
+            type="button"
+            onClick={onDelete}
+            className={`${buttonClass("ghost")} min-h-9 px-3 hover:text-flare`}
+          >
+            <Icon name="trash" className="h-4 w-4" />
+            Delete
+          </button>
+        </div>
       </div>
       {version === null || version.systemPrompt === "" ? null : (
-        <p className="line-clamp-2 text-sm text-slate-400">{version.systemPrompt}</p>
+        <p className="line-clamp-2 max-w-[70ch] font-serif text-sm text-slate-300">
+          {version.systemPrompt}
+        </p>
       )}
-      {expanded ? <VersionHistory agentId={agent.id} /> : null}
+      {expanded ? (
+        <div className="page-in border-t border-rule/70 pt-4">
+          <VersionHistory agentId={agent.id} />
+        </div>
+      ) : null}
     </li>
   );
 }
@@ -330,25 +366,30 @@ export function Agents(): React.ReactNode {
   }
 
   return (
-    <section className="max-w-3xl space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Agents</h1>
-        {editing === null ? (
-          <button
-            type="button"
-            onClick={() => {
-              save.reset();
-              setEditing({ kind: "new" });
-            }}
-            className="rounded bg-slate-700 px-3 py-1.5 text-sm"
-          >
-            New agent
-          </button>
-        ) : null}
-      </div>
+    <section className="max-w-4xl space-y-6">
+      <PageHeader
+        title="Agents"
+        icon="agents"
+        subtitle="Name a model, give it instructions and choose its tools."
+        actions={
+          editing === null ? (
+            <button
+              type="button"
+              onClick={() => {
+                save.reset();
+                setEditing({ kind: "new" });
+              }}
+              className={buttonClass("primary")}
+            >
+              <Icon name="plus" className="h-4 w-4" />
+              New agent
+            </button>
+          ) : undefined
+        }
+      />
 
       {error === null ? null : (
-        <p role="alert" className="rounded bg-red-950 p-3 text-sm text-red-200">
+        <p role="alert" className="rounded-xl bg-flare/15 p-3 text-sm text-flare">
           {error}
         </p>
       )}
@@ -373,16 +414,17 @@ export function Agents(): React.ReactNode {
 
       {agents.isPending ? <p className="text-slate-400">Loading agents...</p> : null}
       {agents.isError ? (
-        <p role="alert" className="text-red-300">
+        <p role="alert" className="text-flare">
           Could not load agents: {agents.error.message}
         </p>
       ) : null}
       {agents.isSuccess ? (
-        <ul className="space-y-2">
-          {agents.data.map((entry) => (
+        <ul className="space-y-3">
+          {agents.data.map((entry, index) => (
             <AgentRow
               key={entry.agent.id}
               entry={entry}
+              index={index}
               expanded={expandedId === entry.agent.id}
               onEdit={() => {
                 save.reset();

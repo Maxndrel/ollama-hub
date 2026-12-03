@@ -1,3 +1,5 @@
+import { useAmbient } from "../lib/preferences";
+
 const EMBERS = Array.from({ length: 16 }, (_, index) => ({
   left: (index * 53) % 100,
   size: 2 + (index % 4),
@@ -8,6 +10,10 @@ const EMBERS = Array.from({ length: 16 }, (_, index) => ({
 
 /** Slow drifting glows and rising embers behind the whole app. Transforms only. */
 export function Ambient(): React.ReactNode {
+  const [on] = useAmbient();
+  if (!on) {
+    return null;
+  }
   return (
     <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
       <div className="glow glow-a" />

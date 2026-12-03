@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
+import { Icon } from "../components/Icon";
+import { buttonClass, FIELD, PageHeader, Panel } from "../components/ui";
 import {
   deleteModel,
   listModels,
@@ -10,9 +12,9 @@ import {
 import { createPullTracker } from "../lib/pull-tracker";
 
 const FIT_BADGES: Record<FitLevel, { label: string; className: string }> = {
-  gpu: { label: "Fits in VRAM", className: "bg-emerald-900 text-emerald-200" },
-  partial: { label: "Partial offload", className: "bg-amber-900 text-amber-200" },
-  cpu: { label: "CPU-heavy", className: "bg-red-900 text-red-200" },
+  gpu: { label: "Fits in VRAM", className: "bg-leaf/15 text-leaf" },
+  partial: { label: "Partial offload", className: "bg-gold/15 text-gold" },
+  cpu: { label: "CPU-heavy", className: "bg-flare/15 text-flare" },
 };
 
 function formatBytes(bytes: number): string {
@@ -29,50 +31,73 @@ interface PullState {
   readonly percent: number | null;
 }
 
+function Chip({ children }: { readonly children: React.ReactNode }): React.ReactNode {
+  return <span className="rounded-full bg-ink/70 px-2.5 py-0.5 text-xs text-slate-300">{children}</span>;
+}
+
 function ModelRow({
   model,
+  index,
   busy,
   onDelete,
 }: {
   readonly model: ModelEntry;
+  readonly index: number;
   readonly busy: boolean;
   readonly onDelete: (name: string) => void;
 }): React.ReactNode {
   const badge = model.fit === null ? null : FIT_BADGES[model.fit.level];
-  const details = [model.parameterSize, model.quantization, model.family]
-    .filter((part): part is string => typeof part === "string" && part !== "")
-    .join(" · ");
+  const details = [model.parameterSize, model.quantization, model.family].filter(
+    (part): part is string => typeof part === "string" && part !== "",
+  );
 
   return (
-    <li className="flex flex-wrap items-center gap-3 rounded border border-slate-800 bg-slate-900 p-3">
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-medium">{model.name}</p>
-        <p className="text-sm text-slate-400">
-          {formatBytes(model.sizeBytes)}
-          {details === "" ? "" : ` · ${details}`}
-        </p>
+    <li
+      className="rise flex flex-wrap items-center gap-4 rounded-2xl border border-rule bg-panel/60 p-4 transition hover:border-ember/40"
+      style={{ animationDelay: `${String(Math.min(index, 10) * 40)}ms` }}
+    >
+      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-ember/15 text-ember ring-1 ring-ember/30">
+        <Icon name="models" filled={model.running} className="h-5 w-5" />
+      </span>
+      <div className="min-w-0 flex-1 space-y-1.5">
+        <p className="truncate text-base font-semibold">{model.name}</p>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Chip>{formatBytes(model.sizeBytes)}</Chip>
+          {details.map((part) => (
+            <Chip key={part}>{part}</Chip>
+          ))}
+        </div>
       </div>
-      {model.running ? (
-        <span className="rounded bg-sky-900 px-2 py-0.5 text-xs text-sky-200">Loaded</span>
-      ) : null}
-      {badge !== null && model.fit !== null ? (
-        <span
-          className={`rounded px-2 py-0.5 text-xs ${badge.className}`}
-          title={`Needs about ${formatBytes(model.fit.requiredBytes)}; ${formatBytes(model.fit.availableBytes)} available`}
+      <div className="flex flex-wrap items-center gap-2">
+        {model.running ? (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-ember/15 px-2.5 py-0.5 text-xs font-medium text-ember">
+            <span
+              aria-hidden="true"
+              className="h-1.5 w-1.5 rounded-full bg-ember motion-safe:animate-pulse"
+            />
+            Loaded
+          </span>
+        ) : null}
+        {badge !== null && model.fit !== null ? (
+          <span
+            className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${badge.className}`}
+            title={`Needs about ${formatBytes(model.fit.requiredBytes)}; ${formatBytes(model.fit.availableBytes)} available`}
+          >
+            {badge.label}
+          </span>
+        ) : null}
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            onDelete(model.name);
+          }}
+          className={`${buttonClass("ghost")} min-h-9 px-3 hover:text-flare`}
         >
-          {badge.label}
-        </span>
-      ) : null}
-      <button
-        type="button"
-        disabled={busy}
-        onClick={() => {
-          onDelete(model.name);
-        }}
-        className="rounded px-3 py-1 text-sm text-slate-300 hover:bg-slate-800 disabled:opacity-50"
-      >
-        Delete
-      </button>
+          <Icon name="trash" className="h-4 w-4" />
+          Delete
+        </button>
+      </div>
     </li>
   );
 }
@@ -131,106 +156,139 @@ export function Models(): React.ReactNode {
 
   const data = query.data;
   const gpu = data?.gpu ?? null;
+  const usedPercent =
+    gpu === null || gpu.totalMib === 0
+      ? 0
+      : Math.min(100, Math.round((gpu.usedMib / gpu.totalMib) * 100));
 
   return (
-    <section className="max-w-3xl space-y-6">
-      <h1 className="text-xl font-semibold">Models</h1>
+    <section className="max-w-4xl space-y-6">
+      <PageHeader
+        title="Models"
+        icon="models"
+        subtitle="What is installed on this machine and how well it fits your GPU."
+      />
 
-      {gpu === null ? (
-        <p className="text-sm text-slate-400">GPU information is not available.</p>
-      ) : (
-        <p className="text-sm text-slate-300">
-          {gpu.name}: {String(gpu.usedMib)} / {String(gpu.totalMib)} MiB used
-          {gpu.temperatureC === null || gpu.temperatureC === undefined
-            ? ""
-            : `, ${String(gpu.temperatureC)} °C`}
-          {data === undefined ? "" : ` · context ${String(data.numCtx)}`}
-        </p>
-      )}
+      <Panel title="GPU" icon="cpu">
+        {gpu === null ? (
+          <p className="text-sm text-slate-400">GPU information is not available.</p>
+        ) : (
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+              <span className="font-medium">{gpu.name}</span>
+              <span className="text-slate-400">
+                {String(gpu.usedMib)} / {String(gpu.totalMib)} MiB used
+                {gpu.temperatureC === null || gpu.temperatureC === undefined
+                  ? ""
+                  : `, ${String(gpu.temperatureC)} °C`}
+                {data === undefined ? "" : `, context ${String(data.numCtx)}`}
+              </span>
+            </div>
+            <div className="h-2 overflow-hidden rounded-full bg-rule">
+              <div
+                className={`h-full rounded-full transition-[width] duration-700 ${
+                  usedPercent >= 90 ? "bg-gold" : "bg-gradient-to-r from-ember to-gold"
+                }`}
+                style={{ width: `${String(usedPercent)}%` }}
+              />
+            </div>
+          </div>
+        )}
+      </Panel>
 
       {error !== null ? (
-        <p role="alert" className="rounded bg-red-950 p-3 text-sm text-red-200">
+        <p role="alert" className="rounded-xl bg-flare/15 p-3 text-sm text-flare">
           {error}
         </p>
       ) : null}
 
       {query.isPending ? <p className="text-slate-400">Loading models...</p> : null}
       {query.isError ? (
-        <p role="alert" className="text-red-300">
+        <p role="alert" className="text-flare">
           Could not load models: {query.error.message}
         </p>
       ) : null}
 
       {data === undefined ? null : (
-        <ul className="space-y-2">
-          {data.models.map((model) => (
+        <ul className="space-y-3">
+          {data.models.map((model, index) => (
             <ModelRow
               key={model.name}
               model={model}
+              index={index}
               busy={remove.isPending}
               onDelete={handleDelete}
             />
           ))}
           {data.models.length === 0 ? (
-            <li className="text-slate-400">No models installed yet.</li>
+            <li className="text-slate-400">No models installed yet. Download one below.</li>
           ) : null}
         </ul>
       )}
 
-      <form
-        className="space-y-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const name = newName.trim();
-          if (name !== "" && pull === null) {
-            void runPull(name);
-          }
-        }}
-      >
-        <label htmlFor="pull-name" className="block text-sm font-medium">
-          Download a model
-        </label>
-        <div className="flex gap-2">
-          <input
-            id="pull-name"
-            value={newName}
-            onChange={(event) => {
-              setNewName(event.target.value);
-            }}
-            placeholder="for example qwen3:1.7b"
-            disabled={pull !== null}
-            className="min-w-0 flex-1 rounded border border-slate-700 bg-slate-900 px-3 py-1.5 text-sm"
-          />
-          <button
-            type="submit"
-            disabled={pull !== null || newName.trim() === ""}
-            className="rounded bg-slate-700 px-3 py-1.5 text-sm disabled:opacity-50"
-          >
-            Download
-          </button>
-        </div>
-      </form>
-
-      {pull === null ? null : (
-        <div className="space-y-2 rounded border border-slate-800 bg-slate-900 p-3">
-          <p className="text-sm">
-            {pull.name}: {pull.status}
-            {pull.percent === null ? "" : ` (${String(pull.percent)}%)`}
-          </p>
-          <div className="h-2 overflow-hidden rounded bg-slate-800">
-            <div className="h-full bg-sky-500" style={{ width: `${String(pull.percent ?? 0)}%` }} />
+      <Panel title="Get a model" icon="download">
+        <form
+          className="space-y-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const name = newName.trim();
+            if (name !== "" && pull === null) {
+              void runPull(name);
+            }
+          }}
+        >
+          <label htmlFor="pull-name" className="block text-sm font-medium">
+            Download a model
+          </label>
+          <div className="flex gap-2">
+            <input
+              id="pull-name"
+              value={newName}
+              onChange={(event) => {
+                setNewName(event.target.value);
+              }}
+              placeholder="for example qwen3:1.7b"
+              disabled={pull !== null}
+              className={FIELD}
+            />
+            <button
+              type="submit"
+              disabled={pull !== null || newName.trim() === ""}
+              className={buttonClass("primary")}
+            >
+              <Icon name="download" className="h-4 w-4" />
+              Download
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              abortRef.current?.abort();
-            }}
-            className="rounded px-3 py-1 text-sm text-slate-300 hover:bg-slate-800"
-          >
-            Cancel
-          </button>
-        </div>
-      )}
+        </form>
+
+        {pull === null ? null : (
+          <div className="page-in mt-4 space-y-2 rounded-xl border border-rule bg-ink/60 p-4">
+            <p className="text-sm">
+              {pull.name}: {pull.status}
+              {pull.percent === null ? "" : ` (${String(pull.percent)}%)`}
+            </p>
+            <div className="h-2 overflow-hidden rounded-full bg-rule">
+              <div
+                className={`h-full rounded-full bg-gradient-to-r from-ember to-gold transition-[width] duration-300 ${
+                  pull.percent === null ? "motion-safe:animate-pulse" : ""
+                }`}
+                style={{ width: `${String(pull.percent ?? 8)}%` }}
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                abortRef.current?.abort();
+              }}
+              className={`${buttonClass("ghost")} min-h-8 px-3`}
+            >
+              <Icon name="x" className="h-4 w-4" />
+              Cancel
+            </button>
+          </div>
+        )}
+      </Panel>
     </section>
   );
 }
