@@ -1,5 +1,7 @@
 import { NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "../lib/auth";
+import { useRunNotifications } from "../lib/run-notifications";
+import { useNotificationPermission } from "../lib/useNotificationPermission";
 import { GatewayBanner } from "./GatewayBanner";
 
 const LINKS = [
@@ -13,6 +15,8 @@ const LINKS = [
 
 export function Layout(): React.ReactNode {
   const { logout } = useAuth();
+  const { permission, request } = useNotificationPermission();
+  useRunNotifications(permission === "granted");
 
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
@@ -34,6 +38,17 @@ export function Layout(): React.ReactNode {
             </NavLink>
           ))}
         </nav>
+        {permission === "default" ? (
+          <button
+            type="button"
+            onClick={() => {
+              void request();
+            }}
+            className="rounded px-3 py-1.5 text-sm whitespace-nowrap text-slate-300 hover:bg-slate-800"
+          >
+            Enable notifications
+          </button>
+        ) : null}
         <button
           type="button"
           onClick={logout}
