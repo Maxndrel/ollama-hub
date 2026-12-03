@@ -6,6 +6,7 @@ export {
   agents,
   conversations,
   messages,
+  modelSettings,
   nodes,
   runSteps,
   runs,

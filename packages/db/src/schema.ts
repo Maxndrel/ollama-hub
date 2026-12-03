@@ -135,3 +135,12 @@ export const runSteps = sqliteTable(
   },
   (table) => [uniqueIndex("run_steps_run_idx").on(table.runId, table.idx)],
 );
+
+export const modelSettings = sqliteTable("model_settings", {
+  model: text("model").primaryKey(),
+  /** Null means "use the gateway default". */
+  numCtx: integer("num_ctx"),
+  /** Null means "use the gateway default". */
+  thinkDefault: integer("think_default", { mode: "boolean" }),
+  updatedAt: integer("updated_at").notNull(),
+});
