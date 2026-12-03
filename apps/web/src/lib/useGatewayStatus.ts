@@ -13,7 +13,7 @@ const TIMEOUT_MS = 5_000;
  */
 export async function probeGateway(): Promise<Exclude<GatewayStatus, "unknown">> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => { controller.abort(); }, TIMEOUT_MS);
   try {
     const res = await fetch("/health", { cache: "no-store", signal: controller.signal });
     if (res.status === 503) return "degraded";
