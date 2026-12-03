@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Icon } from "../components/Icon";
-import { buttonClass, FIELD, PageHeader, Panel, Timeline, TimelineItem } from "../components/ui";
+import { buttonClass, FIELD, PageHeader, Timeline, TimelineItem } from "../components/ui";
 import {
   createAgent,
   deleteAgent,
