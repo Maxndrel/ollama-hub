@@ -35,4 +35,17 @@ describe("describeLane", () => {
       "Lane busy",
     );
   });
+
+  it("asks for approval ahead of busy, singular and plural", () => {
+    const one = describeLane({ ...idle, gateway: "ok", running: 1, waitingApproval: 1 });
+    expect(one).toEqual({ tone: "attention", label: "A run needs your approval." });
+    const two = describeLane({ ...idle, gateway: "ok", waitingApproval: 2 });
+    expect(two.label).toBe("2 runs need your approval.");
+  });
+
+  it("does not hide a gateway problem behind an approval", () => {
+    expect(describeLane({ ...idle, gateway: "unreachable", waitingApproval: 1 }).tone).toBe(
+      "down",
+    );
+  });
 });

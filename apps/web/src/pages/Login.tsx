@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { Navigate } from "react-router-dom";
+import { Ambient } from "../components/Ambient";
 import { LaneMark } from "../components/LaneMark";
+import { buttonClass, FIELD } from "../components/ui";
 import { ApiError } from "../lib/api";
 import { useAuth } from "../lib/auth";
 
@@ -34,15 +36,18 @@ export function Login(): React.ReactNode {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-6">
+    <div className="relative isolate flex min-h-screen items-center justify-center p-6">
+      <Ambient />
       <form
         onSubmit={(event) => {
           void onSubmit(event);
         }}
-        className="w-full max-w-sm space-y-8"
+        className="page-in w-full max-w-sm space-y-8 rounded-3xl border border-rule bg-panel/70 p-8 backdrop-blur"
       >
-        <div className="space-y-3">
-          <LaneMark className="h-4 w-10 text-orchid" />
+        <div className="space-y-4">
+          <span className="grid h-14 w-14 place-items-center rounded-2xl bg-ember/15 text-ember ring-1 ring-ember/30">
+            <LaneMark className="h-4 w-10" />
+          </span>
           <h1 className="text-4xl font-semibold tracking-tight">Ollama Hub</h1>
           <p className="font-serif text-lg leading-relaxed text-slate-300">
             Chat with your local models and run agents on this machine.
@@ -58,14 +63,14 @@ export function Login(): React.ReactNode {
                 setTokenValue(event.target.value);
               }}
               autoComplete="current-password"
-              className="w-full rounded-lg border border-rule bg-panel px-3 py-3 text-base"
+              className={FIELD}
             />
           </label>
           {error !== null && <p className="text-sm text-flare">{error}</p>}
           <button
             type="submit"
             disabled={busy || token.trim() === ""}
-            className="min-h-12 w-full rounded-lg bg-orchid px-3 py-3 font-semibold text-ink disabled:opacity-50"
+            className={`${buttonClass("primary")} min-h-12 w-full`}
           >
             Log in
           </button>

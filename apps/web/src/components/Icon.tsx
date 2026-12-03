@@ -7,7 +7,19 @@ export type IconName =
   | "settings"
   | "more"
   | "bell"
-  | "logout";
+  | "logout"
+  | "play"
+  | "stop"
+  | "check"
+  | "x"
+  | "shield"
+  | "clock"
+  | "cpu"
+  | "back"
+  | "wrench"
+  | "alert"
+  | "plus"
+  | "send";
 
 const PATHS: Record<IconName, React.ReactNode> = {
   status: <path d="M22 12h-4l-3 9L9 3l-3 9H2" />,
@@ -41,20 +53,58 @@ const PATHS: Record<IconName, React.ReactNode> = {
   ),
   bell: <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0" />,
   logout: <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />,
+  play: <path d="m6 3 14 9-14 9z" />,
+  stop: <rect x="6" y="6" width="12" height="12" rx="2" />,
+  check: <path d="M20 6 9 17l-5-5" />,
+  x: <path d="M18 6 6 18M6 6l12 12" />,
+  shield: (
+    <>
+      <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+      <path d="m9 12 2 2 4-4" />
+    </>
+  ),
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 6v6l4 2" />
+    </>
+  ),
+  cpu: (
+    <>
+      <rect x="4" y="4" width="16" height="16" rx="2" />
+      <rect x="9" y="9" width="6" height="6" />
+      <path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2" />
+    </>
+  ),
+  back: <path d="m12 19-7-7 7-7M19 12H5" />,
+  wrench: (
+    <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94z" />
+  ),
+  alert: (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 8v4M12 16h.01" />
+    </>
+  ),
+  plus: <path d="M5 12h14M12 5v14" />,
+  send: <path d="m22 2-7 20-4-9-9-4zM22 2 11 13" />,
 };
 
 export function Icon({
   name,
   className,
+  filled = false,
 }: {
   readonly name: IconName;
   readonly className?: string;
+  readonly filled?: boolean;
 }): React.ReactNode {
   return (
     <svg
       aria-hidden="true"
       viewBox="0 0 24 24"
-      fill="none"
+      fill={filled ? "currentColor" : "none"}
+      fillOpacity={filled ? 0.22 : undefined}
       stroke="currentColor"
       strokeWidth="1.8"
       strokeLinecap="round"

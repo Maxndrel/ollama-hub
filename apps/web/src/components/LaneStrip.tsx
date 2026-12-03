@@ -1,23 +1,28 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import { apiGet } from "../lib/api";
 import { describeLane, type LaneTone } from "../lib/lane";
 import { getMonitor } from "../lib/monitor-api";
+import { listRuns } from "../lib/runs-api";
 import { queueSchema } from "../lib/schemas";
 import { useGatewayStatus } from "../lib/useGatewayStatus";
+import { buttonClass } from "./ui";
 
 const SURFACE: Record<LaneTone, string> = {
-  ok: "bg-ink/90",
-  busy: "bg-ink/90",
-  unknown: "bg-ink/90",
-  warn: "bg-honey-wash",
-  down: "bg-flare-wash",
+  ok: "bg-ink/80",
+  busy: "bg-ink/80",
+  unknown: "bg-ink/80",
+  attention: "bg-gold/10",
+  warn: "bg-gold/10",
+  down: "bg-flare/15",
 };
 
 const DOT: Record<LaneTone, string> = {
-  ok: "bg-mint",
-  busy: "bg-orchid motion-safe:animate-pulse",
+  ok: "bg-leaf",
+  busy: "bg-ember motion-safe:animate-pulse",
   unknown: "bg-slate-500",
-  warn: "bg-honey",
+  attention: "bg-gold motion-safe:animate-pulse",
+  warn: "bg-gold",
   down: "bg-flare",
 };
 
@@ -42,13 +47,22 @@ export function LaneStrip(): React.ReactNode {
     refetchInterval: 5_000,
     enabled: reachable,
   });
+  const runs = useQuery({
+    queryKey: ["runs"],
+    queryFn: listRuns,
+    refetchInterval: 4_000,
+    enabled: reachable,
+  });
 
+  const waiting = (runs.data ?? []).filter((run) => run.status === "waiting_approval");
   const lane = describeLane({
     gateway,
     running: queue.data?.running ?? 0,
     queued: queue.data?.queued ?? 0,
     model: monitor.data?.loaded.at(0)?.name,
+    waitingApproval: waiting.length,
   });
+  const reviewId = waiting.at(0)?.id;
 
   const gpu = reachable ? (monitor.data?.gpu ?? null) : null;
   const percent =
@@ -67,6 +81,11 @@ export function LaneStrip(): React.ReactNode {
           {lane.label}
         </p>
       </div>
+      {lane.tone === "attention" && reviewId !== undefined ? (
+        <Link to={`/runs/${reviewId}`} className={`${buttonClass("primary")} min-h-8 px-3`}>
+          Review
+        </Link>
+      ) : null}
       {gpu === null ? null : (
         <div className="flex shrink-0 items-center gap-2">
           <div
@@ -78,7 +97,7 @@ export function LaneStrip(): React.ReactNode {
             className="h-1.5 w-14 overflow-hidden rounded-full bg-rule sm:w-28"
           >
             <div
-              className={`h-full rounded-full ${percent >= 90 ? "bg-honey" : "bg-orchid"}`}
+              className={`h-full rounded-full transition-[width] duration-700 ${percent >= 90 ? "bg-gold" : "bg-ember"}`}
               style={{ width: `${String(percent)}%` }}
             />
           </div>
@@ -87,6 +106,9 @@ export function LaneStrip(): React.ReactNode {
           </span>
         </div>
       )}
+      {lane.tone === "busy" ? (
+        <span aria-hidden="true" className="lane-flow absolute inset-x-0 bottom-0 h-0.5" />
+      ) : null}
     </header>
   );
 }

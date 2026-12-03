@@ -1,24 +1,30 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { ApprovalPrompt } from "../components/ApprovalPrompt";
+import { Icon, type IconName } from "../components/Icon";
 import { RunStatusBadge } from "../components/RunStatusBadge";
 import {
+  buttonClass,
+  Panel,
+  PRE,
+  Timeline,
+  TimelineItem,
+  type Tone,
+} from "../components/ui";
+import {
+  approvalPayloadSchema,
   cancelRun,
   getRun,
   isActiveStatus,
   modelPayloadSchema,
+  pendingApproval,
   toolPayloadSchema,
+  type ApprovalPayload,
   type ModelPayload,
   type RunDetail as RunDetailData,
   type RunStepEntry,
   type ToolPayload,
-  approvalPayloadSchema,
-  pendingApproval,
-  type ApprovalPayload,
 } from "../lib/runs-api";
-
-const PRE_CLASS =
-  "mt-1 max-h-72 overflow-auto rounded bg-slate-950 p-2 text-xs break-words whitespace-pre-wrap";
 
 const STEP_LABELS: Record<RunStepEntry["type"], string> = {
   model: "Model turn",
@@ -31,20 +37,48 @@ function formatDuration(ms: number): string {
   return ms < 1000 ? `${String(ms)} ms` : `${(ms / 1000).toFixed(1)} s`;
 }
 
+function stepMeta(step: RunStepEntry): { readonly icon: IconName; readonly tone: Tone } {
+  switch (step.type) {
+    case "model":
+      return { icon: "cpu", tone: "ember" };
+    case "tool_call":
+      return { icon: "wrench", tone: "muted" };
+    case "tool_result": {
+      const parsed = toolPayloadSchema.safeParse(step.payload);
+      return parsed.success && !parsed.data.ok
+        ? { icon: "alert", tone: "flare" }
+        : { icon: "check", tone: "leaf" };
+    }
+    case "approval": {
+      const parsed = approvalPayloadSchema.safeParse(step.payload);
+      if (!parsed.success || parsed.data.state === "requested") {
+        return { icon: "shield", tone: "gold" };
+      }
+      return parsed.data.state === "approved"
+        ? { icon: "check", tone: "leaf" }
+        : { icon: "x", tone: "flare" };
+    }
+  }
+}
+
 function ModelStepBody({ payload }: { readonly payload: ModelPayload }): React.ReactNode {
   return (
     <div className="space-y-2 text-sm">
-      {payload.content === "" ? null : <p className="whitespace-pre-wrap">{payload.content}</p>}
+      {payload.content === "" ? null : (
+        <p className="max-w-[70ch] font-serif text-base leading-relaxed whitespace-pre-wrap">
+          {payload.content}
+        </p>
+      )}
       {payload.thinking === undefined ? null : (
         <details>
           <summary className="cursor-pointer text-slate-400">Thinking</summary>
-          <pre className={PRE_CLASS}>{payload.thinking}</pre>
+          <pre className={PRE}>{payload.thinking}</pre>
         </details>
       )}
       {payload.toolCalls.map((call, index) => (
         <div key={`${call.name}-${String(index)}`}>
           <p className="text-slate-300">Asked for {call.name}</p>
-          <pre className={PRE_CLASS}>{JSON.stringify(call.arguments, null, 2)}</pre>
+          <pre className={PRE}>{JSON.stringify(call.arguments, null, 2)}</pre>
         </div>
       ))}
       {payload.content === "" && payload.toolCalls.length === 0 ? (
@@ -57,19 +91,19 @@ function ModelStepBody({ payload }: { readonly payload: ModelPayload }): React.R
 function ToolStepBody({ payload }: { readonly payload: ToolPayload }): React.ReactNode {
   return (
     <div className="space-y-1 text-sm">
-      <p className={payload.ok ? "text-emerald-300" : "text-red-300"}>
+      <p className={payload.ok ? "text-leaf" : "text-flare"}>
         {payload.name} {payload.ok ? "returned" : "failed"}
       </p>
-      <pre className={PRE_CLASS}>{JSON.stringify(payload.arguments, null, 2)}</pre>
-      <pre className={PRE_CLASS}>{payload.content}</pre>
+      <pre className={PRE}>{JSON.stringify(payload.arguments, null, 2)}</pre>
+      <pre className={PRE}>{payload.content}</pre>
     </div>
   );
 }
 
 const APPROVAL_COLORS: Record<ApprovalPayload["state"], string> = {
-  requested: "text-amber-300",
-  approved: "text-emerald-300",
-  denied: "text-red-300",
+  requested: "text-gold",
+  approved: "text-leaf",
+  denied: "text-flare",
 };
 
 function approvalLabel(payload: ApprovalPayload): string {
@@ -103,26 +137,29 @@ function StepBody({ step }: { readonly step: RunStepEntry }): React.ReactNode {
         <div className="space-y-1 text-sm">
           <p className={APPROVAL_COLORS[parsed.data.state]}>{approvalLabel(parsed.data)}</p>
           {parsed.data.state === "requested" ? (
-            <pre className={PRE_CLASS}>{JSON.stringify(parsed.data.arguments, null, 2)}</pre>
+            <pre className={PRE}>{JSON.stringify(parsed.data.arguments, null, 2)}</pre>
           ) : null}
         </div>
       );
     }
   }
-  return <pre className={PRE_CLASS}>{JSON.stringify(step.payload, null, 2)}</pre>;
+  return <pre className={PRE}>{JSON.stringify(step.payload, null, 2)}</pre>;
 }
 
-function StepCard({ step }: { readonly step: RunStepEntry }): React.ReactNode {
+function StepEntry({ step }: { readonly step: RunStepEntry }): React.ReactNode {
+  const meta = stepMeta(step);
   return (
-    <li className="space-y-2 rounded border border-slate-800 bg-slate-900 p-3">
-      <div className="flex items-center gap-3 text-xs text-slate-400">
-        <span className="font-medium text-slate-200">
-          {String(step.idx + 1)}. {STEP_LABELS[step.type]}
-        </span>
-        {step.durationMs === null ? null : <span>{formatDuration(step.durationMs)}</span>}
+    <TimelineItem icon={meta.icon} tone={meta.tone}>
+      <div className="space-y-2">
+        <div className="flex items-center gap-3 text-xs text-slate-400">
+          <span className="font-semibold text-slate-200">
+            {String(step.idx + 1)}. {STEP_LABELS[step.type]}
+          </span>
+          {step.durationMs === null ? null : <span>{formatDuration(step.durationMs)}</span>}
+        </div>
+        <StepBody step={step} />
       </div>
-      <StepBody step={step} />
-    </li>
+    </TimelineItem>
   );
 }
 
@@ -201,25 +238,29 @@ export function RunDetail(): React.ReactNode {
   }
 
   return (
-    <section className="max-w-3xl space-y-4">
-      <Link to="/runs" className="text-sm text-slate-300 underline">
+    <section className="max-w-3xl space-y-5">
+      <Link
+        to="/runs"
+        className="inline-flex items-center gap-1.5 text-sm text-slate-300 transition hover:text-ember"
+      >
+        <Icon name="back" className="h-4 w-4" />
         Back to runs
       </Link>
       {run.isPending ? <p className="text-slate-400">Loading run...</p> : null}
       {run.isError ? (
-        <p role="alert" className="text-red-300">
+        <p role="alert" className="text-flare">
           Could not load the run: {run.error.message}
         </p>
       ) : null}
       {run.isSuccess ? (
         <>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-xl font-semibold">Run</h1>
+            <h1 className="text-3xl font-semibold tracking-tight">Run</h1>
             <RunStatusBadge status={run.data.status} />
             <span className="flex-1 text-xs text-slate-400">
               {new Date(run.data.createdAt).toLocaleString()}
               {run.data.startedAt !== null && run.data.finishedAt !== null
-                ? ` · ${formatDuration(run.data.finishedAt - run.data.startedAt)}`
+                ? `, took ${formatDuration(run.data.finishedAt - run.data.startedAt)}`
                 : ""}
             </span>
             {isActiveStatus(run.data.status) ? (
@@ -229,12 +270,14 @@ export function RunDetail(): React.ReactNode {
                 onClick={() => {
                   cancel.mutate(run.data.id);
                 }}
-                className="rounded px-3 py-1 text-sm text-slate-300 hover:bg-slate-800 disabled:opacity-50"
+                className={buttonClass("secondary")}
               >
+                <Icon name="stop" className="h-4 w-4" />
                 Cancel run
               </button>
             ) : null}
           </div>
+
           <PendingApproval
             run={run.data}
             onDecided={() => {
@@ -242,43 +285,50 @@ export function RunDetail(): React.ReactNode {
             }}
           />
           {cancel.isError ? (
-            <p role="alert" className="rounded bg-red-950 p-2 text-sm text-red-200">
+            <p role="alert" className="rounded-xl bg-flare/15 p-3 text-sm text-flare">
               {cancel.error.message}
             </p>
           ) : null}
 
-          <div>
-            <h2 className="text-sm font-medium text-slate-300">Task</h2>
-            <p className="mt-1 text-sm whitespace-pre-wrap">{run.data.input}</p>
-          </div>
+          <Panel title="Task" icon="chat">
+            <p className="max-w-[70ch] font-serif text-base leading-relaxed whitespace-pre-wrap">
+              {run.data.input}
+            </p>
+          </Panel>
+
           {run.data.output === null || answerRepeatsStep(run.data) ? null : (
-            <div>
-              <h2 className="text-sm font-medium text-slate-300">Answer</h2>
-              <p className="mt-1 text-sm whitespace-pre-wrap">{run.data.output}</p>
-            </div>
+            <Panel title="Answer" icon="check" className="border-ember/40">
+              <p className="max-w-[70ch] font-serif text-lg leading-relaxed whitespace-pre-wrap">
+                {run.data.output}
+              </p>
+            </Panel>
           )}
           {run.data.error === null ? null : (
-            <p role="alert" className="rounded bg-red-950 p-2 text-sm text-red-200">
+            <p role="alert" className="rounded-xl bg-flare/15 p-3 text-sm text-flare">
               {run.data.error}
             </p>
           )}
           {run.data.metrics === null ? null : (
-            <p className="text-xs text-slate-400">
-              {String(run.data.metrics.promptTokens)} prompt tokens ·{" "}
-              {String(run.data.metrics.completionTokens)} completion tokens
-            </p>
+            <div className="flex flex-wrap gap-2 text-xs text-slate-300">
+              <span className="rounded-full bg-raised px-3 py-1">
+                {String(run.data.metrics.promptTokens)} prompt tokens
+              </span>
+              <span className="rounded-full bg-raised px-3 py-1">
+                {String(run.data.metrics.completionTokens)} completion tokens
+              </span>
+            </div>
           )}
 
           <div>
-            <h2 className="mb-2 text-sm font-medium text-slate-300">Steps</h2>
+            <h2 className="mb-3 text-sm font-semibold text-slate-300">Steps</h2>
             {run.data.steps.length === 0 ? (
               <p className="text-sm text-slate-400">{emptyStepsNote(run.data)}</p>
             ) : (
-              <ul className="space-y-2">
+              <Timeline>
                 {run.data.steps.map((step) => (
-                  <StepCard key={step.id} step={step} />
+                  <StepEntry key={step.id} step={step} />
                 ))}
-              </ul>
+              </Timeline>
             )}
           </div>
         </>

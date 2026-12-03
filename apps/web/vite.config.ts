@@ -18,8 +18,8 @@ export default defineConfig({
         description: "Chat with and manage your local Ollama server.",
         display: "standalone",
         start_url: "/",
-        background_color: "#12122a",
-        theme_color: "#12122a",
+        background_color: "#140e0b",
+        theme_color: "#140e0b",
         icons: [
           { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
           { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },

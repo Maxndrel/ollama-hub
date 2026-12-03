@@ -4,29 +4,37 @@
   --font-sans: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
   --font-serif: "Literata Variable", ui-serif, Georgia, serif;
 
-  --color-ink: #12122a;
-  --color-panel: #1b1b3a;
-  --color-rule: #2e2e5c;
-  --color-paper: #eceaf7;
-  --color-orchid: #b79cff;
-  --color-mint: #7fe0a8;
-  --color-honey: #f2c14e;
-  --color-flare: #ff7a8a;
-  --color-honey-wash: #38301c;
-  --color-flare-wash: #3b1a35;
+  --color-ink: #140e0b;
+  --color-panel: #211812;
+  --color-raised: #2d2118;
+  --color-rule: #3f2f23;
+  --color-paper: #f6ede3;
+  --color-ember: #ff6a1f;
+  --color-gold: #ffc53d;
+  --color-leaf: #8bd17c;
+  --color-flare: #ff5468;
 
-  /* Existing pages use slate: tint it toward the ink palette. */
-  --color-slate-50: #f6f5fc;
-  --color-slate-100: #eceaf7;
-  --color-slate-200: #dddcee;
-  --color-slate-300: #c8c8e2;
-  --color-slate-400: #a8a8cf;
-  --color-slate-500: #8686ba;
-  --color-slate-600: #5d5d98;
-  --color-slate-700: #38386b;
-  --color-slate-800: #26264f;
-  --color-slate-900: #17173a;
-  --color-slate-950: #0c0c22;
+  /* Pages not redesigned yet use slate and sky: tint them to Ember. */
+  --color-slate-50: #fbf6f0;
+  --color-slate-100: #f6ede3;
+  --color-slate-200: #e8dccf;
+  --color-slate-300: #d3c4b5;
+  --color-slate-400: #b7a494;
+  --color-slate-500: #92806f;
+  --color-slate-600: #6b5b4d;
+  --color-slate-700: #4a3c30;
+  --color-slate-800: #33271d;
+  --color-slate-900: #241a13;
+  --color-slate-950: #170f0b;
+
+  --color-sky-200: #ffd9bf;
+  --color-sky-300: #ffb98a;
+  --color-sky-400: #ff9455;
+  --color-sky-500: #ff6a1f;
+  --color-sky-600: #e5560f;
+  --color-sky-700: #b8440c;
+  --color-sky-800: #7a2e0a;
+  --color-sky-900: #4a1c08;
 }
 
 @layer base {
@@ -39,7 +47,7 @@
     color: var(--color-paper);
   }
   :focus-visible {
-    outline: 2px solid var(--color-orchid);
+    outline: 2px solid var(--color-ember);
     outline-offset: 2px;
   }
 }
@@ -54,7 +62,6 @@
     opacity: 1;
   }
 }
-
 @keyframes sheet-in {
   from {
     transform: translateY(100%);
@@ -63,18 +70,170 @@
     transform: none;
   }
 }
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes lane-flow {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 100% 0;
+  }
+}
+@keyframes runner {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(200%);
+  }
+}
+@keyframes approval-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 24px -6px rgb(255 197 61 / 0.3);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1px rgb(255 197 61 / 0.5),
+      0 0 38px -4px rgb(255 197 61 / 0.6);
+  }
+}
+@keyframes mark-slide {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: 14px 0;
+  }
+}
+@keyframes drift-a {
+  to {
+    transform: translate3d(14vmax, 10vmax, 0) scale(1.15);
+  }
+}
+@keyframes drift-b {
+  to {
+    transform: translate3d(-12vmax, -9vmax, 0) scale(1.2);
+  }
+}
+@keyframes drift-c {
+  to {
+    transform: translate3d(-10vmax, 8vmax, 0) scale(0.85);
+  }
+}
+@keyframes ember-rise {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(var(--drift), -110vh, 0) scale(0.3);
+    opacity: 0;
+  }
+}
 
 .lane-in {
   animation: lane-in 450ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
-
 .sheet-in {
   animation: sheet-in 220ms ease-out both;
+}
+.page-in {
+  animation: page-in 260ms ease-out both;
+}
+.rise {
+  animation: rise 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.lane-flow {
+  background-image: linear-gradient(90deg, transparent, var(--color-ember), var(--color-gold), transparent);
+  background-size: 50% 100%;
+  background-repeat: repeat-x;
+  animation: lane-flow 2.2s linear infinite;
+}
+.lane-runner {
+  animation: runner 2.2s ease-in-out infinite alternate;
+}
+.approval-glow {
+  animation: approval-glow 2.4s ease-in-out infinite;
+}
+.mark-dot {
+  animation: mark-slide 1.8s ease-in-out infinite alternate;
+}
+
+.glow {
+  position: absolute;
+  border-radius: 9999px;
+  will-change: transform;
+}
+.glow-a {
+  width: 70vmax;
+  height: 70vmax;
+  left: -25vmax;
+  top: -30vmax;
+  background: radial-gradient(circle, rgb(255 106 31 / 0.22), transparent 62%);
+  animation: drift-a 26s ease-in-out infinite alternate;
+}
+.glow-b {
+  width: 60vmax;
+  height: 60vmax;
+  right: -20vmax;
+  bottom: -25vmax;
+  background: radial-gradient(circle, rgb(255 197 61 / 0.14), transparent 62%);
+  animation: drift-b 32s ease-in-out infinite alternate;
+}
+.glow-c {
+  width: 45vmax;
+  height: 45vmax;
+  left: 35%;
+  top: 40%;
+  background: radial-gradient(circle, rgb(190 50 20 / 0.16), transparent 62%);
+  animation: drift-c 38s ease-in-out infinite alternate;
+}
+.ember {
+  position: absolute;
+  bottom: -12px;
+  border-radius: 9999px;
+  background: var(--color-ember);
+  box-shadow: 0 0 8px 2px rgb(255 106 31 / 0.55);
+  opacity: 0;
+  animation: ember-rise linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .lane-in,
-  .sheet-in {
+  .sheet-in,
+  .page-in,
+  .rise,
+  .lane-flow,
+  .lane-runner,
+  .approval-glow,
+  .mark-dot,
+  .glow {
     animation: none;
+  }
+  .ember {
+    display: none;
   }
 }

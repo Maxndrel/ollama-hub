@@ -1,12 +1,30 @@
 import type { RunStatus } from "../lib/runs-api";
 
 const STYLES: Record<RunStatus, string> = {
-  queued: "bg-slate-700 text-slate-200",
-  running: "bg-sky-900 text-sky-200",
-  waiting_approval: "bg-amber-900 text-amber-200",
-  succeeded: "bg-emerald-900 text-emerald-200",
-  failed: "bg-red-900 text-red-200",
-  cancelled: "bg-slate-800 text-slate-300",
+  queued: "bg-slate-700/60 text-slate-200",
+  running: "bg-ember/15 text-ember",
+  waiting_approval: "bg-gold/15 text-gold",
+  succeeded: "bg-leaf/15 text-leaf",
+  failed: "bg-flare/15 text-flare",
+  cancelled: "bg-slate-800 text-slate-400",
+};
+
+const DOTS: Record<RunStatus, string> = {
+  queued: "bg-slate-400",
+  running: "bg-ember motion-safe:animate-pulse",
+  waiting_approval: "bg-gold motion-safe:animate-pulse",
+  succeeded: "bg-leaf",
+  failed: "bg-flare",
+  cancelled: "bg-slate-500",
+};
+
+export const STRIPE: Record<RunStatus, string> = {
+  queued: "bg-slate-500",
+  running: "bg-ember",
+  waiting_approval: "bg-gold",
+  succeeded: "bg-leaf",
+  failed: "bg-flare",
+  cancelled: "bg-slate-600",
 };
 
 const LABELS: Record<RunStatus, string> = {
@@ -19,5 +37,12 @@ const LABELS: Record<RunStatus, string> = {
 };
 
 export function RunStatusBadge({ status }: { readonly status: RunStatus }): React.ReactNode {
-  return <span className={`rounded px-2 py-0.5 text-xs ${STYLES[status]}`}>{LABELS[status]}</span>;
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${STYLES[status]}`}
+    >
+      <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${DOTS[status]}`} />
+      {LABELS[status]}
+    </span>
+  );
 }

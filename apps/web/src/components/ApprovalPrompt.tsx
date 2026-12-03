@@ -1,5 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { decideApproval } from "../lib/runs-api";
+import { Icon } from "./Icon";
+import { buttonClass, PRE } from "./ui";
 
 export function ApprovalPrompt({
   runId,
@@ -20,12 +22,15 @@ export function ApprovalPrompt({
   });
 
   return (
-    <div className="space-y-2 rounded border border-amber-700 bg-amber-950 p-3">
-      <p className="text-sm font-medium text-amber-200">The agent wants to run {name}</p>
-      <pre className="max-h-60 overflow-auto rounded bg-slate-950 p-2 text-xs break-words whitespace-pre-wrap">
-        {args}
-      </pre>
-      <p className="text-xs text-amber-300">
+    <div className="approval-glow space-y-3 rounded-2xl border border-gold/60 bg-gold/10 p-4">
+      <div className="flex items-center gap-3">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gold/20 text-gold">
+          <Icon name="shield" />
+        </span>
+        <p className="text-base font-semibold text-gold">The agent wants to run {name}</p>
+      </div>
+      <pre className={PRE}>{args}</pre>
+      <p className="text-xs text-slate-300">
         The run is paused. If you do not answer in time, it counts as a denial.
       </p>
       <div className="flex gap-2">
@@ -35,8 +40,9 @@ export function ApprovalPrompt({
           onClick={() => {
             decide.mutate("approve");
           }}
-          className="rounded bg-emerald-800 px-3 py-1.5 text-sm disabled:opacity-50"
+          className={buttonClass("approve")}
         >
+          <Icon name="check" className="h-4 w-4" />
           Approve
         </button>
         <button
@@ -45,13 +51,14 @@ export function ApprovalPrompt({
           onClick={() => {
             decide.mutate("deny");
           }}
-          className="rounded bg-slate-700 px-3 py-1.5 text-sm disabled:opacity-50"
+          className={buttonClass("secondary")}
         >
+          <Icon name="x" className="h-4 w-4" />
           Deny
         </button>
       </div>
       {decide.isError ? (
-        <p role="alert" className="text-sm text-red-300">
+        <p role="alert" className="text-sm text-flare">
           {decide.error.message}
         </p>
       ) : null}
