@@ -1,0 +1,19 @@
+[Unit]
+Description=Ollama Hub gateway
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Projects/ollama-hub
+Environment=NODE_ENV=production
+Environment=WEB_DIST_DIR=apps/web/dist
+ExecStart=/home/tempest/.local/share/mise/installs/node/lts/bin/node --import tsx apps/gateway/src/server.ts
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=default.target

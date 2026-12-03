@@ -1,0 +1,7 @@
+[Unit]
+Description=Back up the Ollama Hub database
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/Projects/ollama-hub
+ExecStart=%h/Projects/ollama-hub/deploy/backup.sh
