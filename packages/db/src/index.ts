@@ -33,5 +33,6 @@ export {
 export { SqliteAgentRepo, slugify } from "./repos/agent-repo.js";
 export { SqliteConversationRepo } from "./repos/conversation-repo.js";
 export { SqliteMessageRepo } from "./repos/message-repo.js";
+export { SqliteModelSettingsRepo } from "./repos/model-settings-repo.js";
 export { SqliteNodeRepo } from "./repos/node-repo.js";
 export { SqliteRunRepo } from "./repos/run-repo.js";

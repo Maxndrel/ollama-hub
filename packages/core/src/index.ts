@@ -4,6 +4,7 @@ export { EntityNotFoundError, HubError, StorageError, ValidationError } from "./
 
 export {
   type AgentRepo,
+  type ModelSettingsRepo,
   type AgentWithVersion,
   type ConversationRepo,
   type ListAgentsOptions,

@@ -9,6 +9,7 @@ import type {
   CreateRunInput,
   CreateRunStepInput,
   Message,
+  ModelSettings,
   Node,
   Run,
   RunStatus,
@@ -16,6 +17,7 @@ import type {
   UpdateAgentInput,
   UpdateConversationInput,
   UpdateMessageInput,
+  UpdateModelSettingsInput,
   UpdateNodeInput,
   UpdateRunInput,
 } from "@hub/shared";
@@ -106,11 +108,21 @@ export interface AgentRepo {
   delete(id: string): Promise<boolean>;
 }
 
+export interface ModelSettingsRepo {
+  get(model: string): Promise<ModelSettings | null>;
+  /** Ordered by model name. */
+  list(): Promise<ModelSettings[]>;
+  /** Creates the row if missing. A field left out is kept; null clears it to the default. */
+  upsert(model: string, input: UpdateModelSettingsInput): Promise<ModelSettings>;
+  delete(model: string): Promise<boolean>;
+}
+
 export interface Storage {
   readonly agents: AgentRepo;
   readonly runs: RunRepo;
   readonly nodes: NodeRepo;
   readonly conversations: ConversationRepo;
   readonly messages: MessageRepo;
+  readonly modelSettings: ModelSettingsRepo;
   close(): void;
 }

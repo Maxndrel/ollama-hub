@@ -90,3 +90,12 @@ export {
   type CreateRunStepInput,
   type UpdateRunInput,
 } from "./schemas/run.js";
+
+export {
+  MAX_NUM_CTX,
+  MIN_NUM_CTX,
+  modelSettingsSchema,
+  updateModelSettingsInputSchema,
+  type ModelSettings,
+  type UpdateModelSettingsInput,
+} from "./schemas/model-settings.js";
