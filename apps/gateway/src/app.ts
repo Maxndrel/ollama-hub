@@ -4,7 +4,14 @@ import { join, relative } from "node:path";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
-import type { AgentRepo, BackendHealth, ChatService, JobQueue, ModelBackend } from "@hub/core";
+import type {
+  AgentRepo,
+  BackendHealth,
+  ChatService,
+  JobQueue,
+  ModelBackend,
+  ModelSettingsRepo,
+} from "@hub/core";
 import { bearerAuth } from "./auth.js";
 import { describeError, errorBody, toApiError } from "./errors.js";
 import { silentLogger, type Logger } from "./logger.js";
@@ -44,6 +51,8 @@ export interface CreateAppOptions {
   readonly heartbeatMs?: number | undefined;
   /** Context size used for fit estimates. Defaults to 4096. */
   readonly numCtx?: number | undefined;
+  /** Registers /api/models/settings and adds per-model settings to GET /api/models. */
+  readonly modelSettings?: Pick<ModelSettingsRepo, "list" | "upsert" | "delete"> | undefined;
   /** Test seam for reading GPU memory. Defaults to nvidia-smi. */
   readonly readGpus?: (() => Promise<readonly GpuInfo[]>) | undefined;
   /** Agent routes are registered only when both `agents` and `userId` are given. */
@@ -203,6 +212,7 @@ export function createApp(options: CreateAppOptions = {}): Hono<AppEnv> {
     registerModelRoutes(app, {
       backend: options.backend,
       numCtx: options.numCtx ?? 4096,
+      modelSettings: options.modelSettings,
       readGpus: options.readGpus,
       logger,
       maxBodyBytes: options.maxBodyBytes,

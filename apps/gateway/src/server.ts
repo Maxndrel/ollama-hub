@@ -132,6 +132,7 @@ async function main(): Promise<void> {
     }),
     maxBodyBytes: env.MAX_BODY_BYTES,
     numCtx: env.NUM_CTX,
+    modelSettings: database.storage.modelSettings,
     agents: database.storage.agents,
     userId: database.seed.defaultUser.id,
     tools,

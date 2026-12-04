@@ -1,7 +1,14 @@
 import type { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
-import { ModelNotFoundError, assessFit, usedByOthers, type ModelBackend } from "@hub/core";
+import {
+  ModelNotFoundError,
+  assessFit,
+  usedByOthers,
+  type ModelBackend,
+  type ModelSettingsRepo,
+} from "@hub/core";
+import { updateModelSettingsInputSchema, type ModelSettings } from "@hub/shared";
 import { readGpus as defaultReadGpus, type GpuInfo } from "@hub/backends";
 import { ApiError } from "./errors.js";
 import { silentLogger, type Logger } from "./logger.js";
@@ -24,6 +31,8 @@ const pullBodySchema = z.object({ name: modelNameSchema });
 export interface ModelRoutesDeps {
   readonly backend: ModelBackend;
   readonly numCtx: number;
+  /** When set, per-model settings are read here and the /api/models/settings routes exist. */
+  readonly modelSettings?: Pick<ModelSettingsRepo, "list" | "upsert" | "delete"> | undefined;
   readonly readGpus?: (() => Promise<readonly GpuInfo[]>) | undefined;
   readonly logger?: Logger | undefined;
   readonly maxBodyBytes?: number | undefined;
@@ -36,13 +45,38 @@ export function registerModelRoutes(app: Hono<AppEnv>, deps: ModelRoutesDeps): v
   const maxBodyBytes = deps.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
   const heartbeatMs = deps.heartbeatMs ?? DEFAULT_HEARTBEAT_MS;
   let pullActive = false;
+  const capabilityCache = new Map<string, readonly string[]>();
+
+  async function loadSettingsRows(): Promise<readonly ModelSettings[]> {
+    try {
+      return deps.modelSettings === undefined ? [] : await deps.modelSettings.list();
+    } catch {
+      return [];
+    }
+  }
+
+  async function capabilitiesOf(name: string): Promise<readonly string[] | null> {
+    const cached = capabilityCache.get(name);
+    if (cached !== undefined) {
+      return cached;
+    }
+    try {
+      const details = await deps.backend.showModel(name);
+      capabilityCache.set(name, details.capabilities);
+      return details.capabilities;
+    } catch {
+      return null;
+    }
+  }
 
   app.get("/api/models", async (c) => {
-    const [models, running, gpus] = await Promise.all([
+    const [models, running, gpus, settingsRows] = await Promise.all([
       deps.backend.listModels(),
       deps.backend.listRunning().catch(() => []),
       readGpus().catch(() => []),
+      loadSettingsRows(),
     ]);
+    const capabilityList = await Promise.all(models.map((model) => capabilitiesOf(model.name)));
     const gpu = gpus[0];
     const ollamaVram = running.reduce((sum, model) => sum + model.sizeVramBytes, 0);
     const others = gpu === undefined ? 0 : usedByOthers(gpu.usedMib * MIB, ollamaVram);
@@ -50,14 +84,17 @@ export function registerModelRoutes(app: Hono<AppEnv>, deps: ModelRoutesDeps): v
     return c.json({
       numCtx: deps.numCtx,
       gpu: gpu ?? null,
-      models: models.map((model) => {
+      models: models.map((model, index) => {
         const loaded = running.find((r) => r.name === model.name);
+        const row = settingsRows.find((r) => r.model === model.name);
+        const numCtx = row?.numCtx ?? deps.numCtx;
+        const capabilities = capabilityList[index] ?? null;
         const fit =
           gpu === undefined
             ? null
             : assessFit({
                 modelSizeBytes: model.sizeBytes,
-                numCtx: deps.numCtx,
+                numCtx,
                 gpuTotalBytes: gpu.totalMib * MIB,
                 gpuUsedByOthersBytes: others,
               });
@@ -66,10 +103,40 @@ export function registerModelRoutes(app: Hono<AppEnv>, deps: ModelRoutesDeps): v
           running: loaded !== undefined,
           sizeVramBytes: loaded?.sizeVramBytes ?? null,
           fit,
+          settings: {
+            numCtx,
+            thinkDefault: row?.thinkDefault ?? false,
+            overrides: { numCtx: row?.numCtx ?? null, thinkDefault: row?.thinkDefault ?? null },
+          },
+          capabilities,
+          supportsTools: capabilities === null ? null : capabilities.includes("tools"),
+          supportsThinking: capabilities === null ? null : capabilities.includes("thinking"),
         };
       }),
     });
   });
+
+  const settingsRepo = deps.modelSettings;
+  if (settingsRepo !== undefined) {
+    app.get("/api/models/settings", async (c) => {
+      return c.json(await settingsRepo.list());
+    });
+
+    app.put("/api/models/settings", async (c) => {
+      const { name } = nameQuerySchema.parse(c.req.query());
+      const input = await readJsonBody(c.req.raw, updateModelSettingsInputSchema, maxBodyBytes);
+      const saved = await settingsRepo.upsert(name, input);
+      logger.info("model settings changed", { requestId: c.get("requestId"), model: name });
+      return c.json(saved);
+    });
+
+    app.delete("/api/models/settings", async (c) => {
+      const { name } = nameQuerySchema.parse(c.req.query());
+      await settingsRepo.delete(name);
+      logger.info("model settings reset", { requestId: c.get("requestId"), model: name });
+      return c.body(null, 204);
+    });
+  }
 
   app.get("/api/models/details", async (c) => {
     const { name } = nameQuerySchema.parse(c.req.query());
@@ -79,6 +146,7 @@ export function registerModelRoutes(app: Hono<AppEnv>, deps: ModelRoutesDeps): v
   app.delete("/api/models", async (c) => {
     const { name } = nameQuerySchema.parse(c.req.query());
     await deps.backend.deleteModel(name);
+    capabilityCache.delete(name);
     logger.info("model deleted", { requestId: c.get("requestId"), model: name });
     return c.body(null, 204);
   });
@@ -110,6 +178,7 @@ export function registerModelRoutes(app: Hono<AppEnv>, deps: ModelRoutesDeps): v
         }
         if (!stream.aborted) {
           await stream.writeSSE({ event: "done", data: JSON.stringify({ name }) });
+          capabilityCache.delete(name);
           logger.info("model pulled", { requestId, model: name });
         }
       } catch (error) {
