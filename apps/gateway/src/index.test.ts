@@ -81,7 +81,7 @@ describe("@hub/gateway", () => {
       OLLAMA_URL: "http://127.0.0.1:11434",
       OLLAMA_TIMEOUT_MS: 15_000,
       DEFAULT_MODEL: "qwen3:1.7b",
-      NUM_CTX: 4096,
+      NUM_CTX: 8192,
       REPLY_RESERVE: 1024,
       QUEUE_MAX: 16,
       JOB_TIMEOUT_MS: 300_000,

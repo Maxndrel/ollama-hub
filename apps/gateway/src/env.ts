@@ -36,7 +36,7 @@ const gatewayEnvSchema = z
     CORS_ORIGINS: originListSchema.prefault(DEFAULT_CORS_ORIGINS),
     DEFAULT_MODEL: z.string().min(1).default("qwen3:1.7b"),
     /** Must match the context length Ollama runs with: changing it forces a model reload. */
-    NUM_CTX: z.coerce.number().int().min(512).max(131_072).default(4096),
+    NUM_CTX: z.coerce.number().int().min(512).max(131_072).default(8192),
     REPLY_RESERVE: z.coerce.number().int().min(0).default(1024),
     QUEUE_MAX: z.coerce.number().int().min(0).max(1000).default(16),
     JOB_TIMEOUT_MS: z.coerce.number().int().min(1000).max(3_600_000).default(300_000),
