@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   useCallback,
   useEffect,
@@ -13,6 +13,7 @@ import { Icon } from "../components/Icon";
 import { buttonClass, FIELD } from "../components/ui";
 import { ApiError } from "../lib/api";
 import { getConversation, streamChat, type StoredMessage, type StreamEvent } from "../lib/chat-api";
+import { listModels } from "../lib/models-api";
 
 interface ChatMessage {
   readonly key: string;
@@ -105,6 +106,12 @@ export function Chat(): React.ReactNode {
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [listOpen, setListOpen] = useState(false);
+  const [model, setModel] = useState("");
+  const [think, setThink] = useState(false);
+  const modelsQuery = useQuery({ queryKey: ["models"], queryFn: listModels, staleTime: 15_000 });
+  const models = modelsQuery.data?.models ?? [];
+  const picked = models.find((entry) => entry.name === model);
+  const thinkNow = think && picked?.supportsThinking !== false;
 
   const abortRef = useRef<AbortController | null>(null);
   const streamingIdRef = useRef<string | null>(null);
@@ -200,6 +207,8 @@ export function Chat(): React.ReactNode {
         await streamChat({
           message: text,
           conversationId: conversationId ?? null,
+          model: model === "" ? undefined : model,
+          think: thinkNow ? true : undefined,
           signal: controller.signal,
           onResponse: (id) => {
             if (conversationId === undefined && id !== null) {
@@ -229,7 +238,7 @@ export function Chat(): React.ReactNode {
         void queryClient.invalidateQueries({ queryKey: ["conversations"] });
       }
     },
-    [conversationId, makeMessage, navigate, queryClient],
+    [conversationId, makeMessage, model, navigate, queryClient, thinkNow],
   );
 
   const busy = phase !== "idle";
@@ -372,7 +381,45 @@ export function Chat(): React.ReactNode {
           </p>
         )}
 
-        <form onSubmit={onSubmit} className="flex items-end gap-2 border-t border-rule p-3">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-rule px-3 pt-3 text-xs text-slate-300">
+          {conversationId === undefined ? (
+            <label className="flex items-center gap-2">
+              <span>Model</span>
+              <select
+                value={model}
+                disabled={busy}
+                onChange={(event) => {
+                  setModel(event.target.value);
+                }}
+                className="rounded-lg border border-rule bg-ink/70 px-2 py-1.5 text-sm text-paper focus:border-ember focus:outline-none"
+              >
+                <option value="">Default</option>
+                {models.map((entry) => (
+                  <option key={entry.name} value={entry.name}>
+                    {entry.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={thinkNow}
+              disabled={busy || picked?.supportsThinking === false}
+              onChange={(event) => {
+                setThink(event.target.checked);
+              }}
+            />
+            Think (slower)
+          </label>
+          {picked?.supportsTools === false ? <span className="text-gold">No tool support</span> : null}
+          {picked !== undefined && !picked.running ? (
+            <span className="text-slate-400">Not loaded: the first reply waits for a model load.</span>
+          ) : null}
+        </div>
+
+        <form onSubmit={onSubmit} className="flex items-end gap-2 p-3">
           <textarea
             value={draft}
             onChange={(event) => {

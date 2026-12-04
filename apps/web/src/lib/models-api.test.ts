@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { pullModel, type PullProgress } from "./models-api";
+import { listModels, pullModel, updateModelSettings, type PullProgress } from "./models-api";
 
 function stubSse(text: string): void {
   vi.stubGlobal(
@@ -35,5 +35,57 @@ describe("pullModel", () => {
     await expect(
       pullModel({ name: "x", signal: new AbortController().signal, onProgress: () => undefined }),
     ).rejects.toMatchObject({ code: "pull_failed" });
+  });
+});
+
+function stubJson(body: unknown): { input: string; init: RequestInit | undefined }[] {
+  const calls: { input: string; init: RequestInit | undefined }[] = [];
+  vi.stubGlobal("fetch", (input: string, init?: RequestInit) => {
+    calls.push({ input, init });
+    return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
+  });
+  return calls;
+}
+
+describe("model settings api", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("reads settings and capabilities from the model list", async () => {
+    stubJson({
+      numCtx: 4096,
+      gpu: null,
+      models: [
+        {
+          name: "qwen3:1.7b",
+          sizeBytes: 1,
+          modifiedAt: 0,
+          running: false,
+          sizeVramBytes: null,
+          fit: null,
+          settings: {
+            numCtx: 8192,
+            thinkDefault: false,
+            overrides: { numCtx: 8192, thinkDefault: null },
+          },
+          capabilities: ["completion", "tools", "thinking"],
+          supportsTools: true,
+          supportsThinking: true,
+        },
+      ],
+    });
+    const result = await listModels();
+    expect(result.models[0]?.settings.overrides.numCtx).toBe(8192);
+    expect(result.models[0]?.supportsThinking).toBe(true);
+  });
+
+  it("sends a PUT with the model name encoded and the changed fields only", async () => {
+    const calls = stubJson({ model: "qwen3:1.7b", numCtx: 8192, thinkDefault: null, updatedAt: 1 });
+    const saved = await updateModelSettings("qwen3:1.7b", { numCtx: 8192 });
+    expect(saved.numCtx).toBe(8192);
+    expect(calls[0]?.input).toBe("/api/models/settings?name=qwen3%3A1.7b");
+    expect(calls[0]?.init?.method).toBe("PUT");
+    expect(calls[0]?.init?.body).toBe(JSON.stringify({ numCtx: 8192 }));
   });
 });

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ApiError, apiDelete, apiGet, authHeaders, rawFetch } from "./api";
+import { ApiError, apiDelete, apiGet, apiJson, authHeaders, rawFetch } from "./api";
 import { createSseParser } from "./sse";
 
 const fitLevelSchema = z.enum(["gpu", "partial", "cpu"]);
@@ -25,6 +25,17 @@ const modelSchema = z.object({
   running: z.boolean(),
   sizeVramBytes: z.number().nullable(),
   fit: fitSchema.nullable(),
+  settings: z.object({
+    numCtx: z.number(),
+    thinkDefault: z.boolean(),
+    overrides: z.object({
+      numCtx: z.number().nullable(),
+      thinkDefault: z.boolean().nullable(),
+    }),
+  }),
+  capabilities: z.array(z.string()).nullable(),
+  supportsTools: z.boolean().nullable(),
+  supportsThinking: z.boolean().nullable(),
 });
 const modelsResponseSchema = z.object({
   numCtx: z.number(),
@@ -50,6 +61,29 @@ export function listModels(): Promise<ModelsResponse> {
 
 export function deleteModel(name: string): Promise<void> {
   return apiDelete(`/api/models?name=${encodeURIComponent(name)}`);
+}
+
+/** A field left out is unchanged. null clears it back to the gateway default. */
+export interface ModelSettingsInput {
+  readonly numCtx?: number | null;
+  readonly thinkDefault?: boolean | null;
+}
+
+const savedSettingsSchema = z
+  .object({
+    model: z.string(),
+    numCtx: z.number().nullable(),
+    thinkDefault: z.boolean().nullable(),
+  })
+  .loose();
+
+export function updateModelSettings(name: string, input: ModelSettingsInput) {
+  return apiJson(
+    "PUT",
+    `/api/models/settings?name=${encodeURIComponent(name)}`,
+    input,
+    savedSettingsSchema,
+  );
 }
 
 export interface PullParams {

@@ -6,8 +6,10 @@ import {
   deleteModel,
   listModels,
   pullModel,
+  updateModelSettings,
   type FitLevel,
   type ModelEntry,
+  type ModelSettingsInput,
 } from "../lib/models-api";
 import { createPullTracker } from "../lib/pull-tracker";
 
@@ -16,6 +18,11 @@ const FIT_BADGES: Record<FitLevel, { label: string; className: string }> = {
   partial: { label: "Partial offload", className: "bg-gold/15 text-gold" },
   cpu: { label: "CPU-heavy", className: "bg-flare/15 text-flare" },
 };
+
+const SELECT =
+  "rounded-lg border border-rule bg-ink/70 px-2 py-1.5 text-sm text-paper focus:border-ember focus:outline-none disabled:opacity-50";
+
+const CONTEXT_CHOICES = [2048, 4096, 8192, 16_384];
 
 function formatBytes(bytes: number): string {
   const gib = bytes / 1024 ** 3;
@@ -39,13 +46,24 @@ function ModelRow({
   model,
   index,
   busy,
+  defaultCtx,
+  saving,
   onDelete,
+  onSettings,
 }: {
   readonly model: ModelEntry;
   readonly index: number;
   readonly busy: boolean;
+  readonly defaultCtx: number;
+  readonly saving: boolean;
   readonly onDelete: (name: string) => void;
+  readonly onSettings: (name: string, input: ModelSettingsInput) => void;
 }): React.ReactNode {
+  const { overrides } = model.settings;
+  const ctxChoices = [
+    ...new Set([...CONTEXT_CHOICES, ...(overrides.numCtx === null ? [] : [overrides.numCtx])]),
+  ].sort((a, b) => a - b);
+  const thinkValue = overrides.thinkDefault === null ? "" : overrides.thinkDefault ? "on" : "off";
   const badge = model.fit === null ? null : FIT_BADGES[model.fit.level];
   const details = [model.parameterSize, model.quantization, model.family].filter(
     (part): part is string => typeof part === "string" && part !== "",
@@ -66,6 +84,10 @@ function ModelRow({
           {details.map((part) => (
             <Chip key={part}>{part}</Chip>
           ))}
+          {model.supportsTools === null ? null : (
+            <Chip>{model.supportsTools ? "Tools" : "No tools"}</Chip>
+          )}
+          {model.supportsThinking === true ? <Chip>Thinking</Chip> : null}
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -98,6 +120,45 @@ function ModelRow({
           Delete
         </button>
       </div>
+      <div className="flex basis-full flex-wrap items-center gap-x-5 gap-y-2 border-t border-rule/60 pt-3 text-xs text-slate-300">
+        <label className="flex items-center gap-2">
+          <span>Context</span>
+          <select
+            value={overrides.numCtx === null ? "" : String(overrides.numCtx)}
+            disabled={saving}
+            onChange={(event) => {
+              onSettings(model.name, {
+                numCtx: event.target.value === "" ? null : Number(event.target.value),
+              });
+            }}
+            className={SELECT}
+          >
+            <option value="">Default ({String(defaultCtx)})</option>
+            {ctxChoices.map((size) => (
+              <option key={size} value={String(size)}>
+                {String(size)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex items-center gap-2">
+          <span>Thinking</span>
+          <select
+            value={thinkValue}
+            disabled={saving || model.supportsThinking === false}
+            onChange={(event) => {
+              const value = event.target.value;
+              onSettings(model.name, { thinkDefault: value === "" ? null : value === "on" });
+            }}
+            className={SELECT}
+          >
+            <option value="">Default (off)</option>
+            <option value="on">On</option>
+            <option value="off">Off</option>
+          </select>
+        </label>
+        <span className="text-slate-400">A new context size reloads the model on its next use.</span>
+      </div>
     </li>
   );
 }
@@ -112,6 +173,17 @@ export function Models(): React.ReactNode {
 
   const remove = useMutation({
     mutationFn: deleteModel,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["models"] });
+    },
+    onError: (caught: Error) => {
+      setError(caught.message);
+    },
+  });
+
+  const saveSettings = useMutation({
+    mutationFn: (args: { readonly name: string; readonly input: ModelSettingsInput }) =>
+      updateModelSettings(args.name, args.input),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["models"] });
     },
@@ -217,7 +289,13 @@ export function Models(): React.ReactNode {
               model={model}
               index={index}
               busy={remove.isPending}
+              defaultCtx={data.numCtx}
+              saving={saveSettings.isPending}
               onDelete={handleDelete}
+              onSettings={(name, input) => {
+                setError(null);
+                saveSettings.mutate({ name, input });
+              }}
             />
           ))}
           {data.models.length === 0 ? (

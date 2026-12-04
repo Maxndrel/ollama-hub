@@ -37,6 +37,10 @@ export function deleteConversation(id: string): Promise<void> {
 export interface StreamChatParams {
   readonly message: string;
   readonly conversationId: string | null;
+  /** Used only when starting a new conversation. */
+  readonly model?: string | undefined;
+  /** Send true to turn thinking on. Leave out to use the model's default. */
+  readonly think?: boolean | undefined;
   readonly signal: AbortSignal;
   readonly onResponse: (conversationId: string | null) => void;
   readonly onEvent: (event: StreamEvent) => void;
@@ -44,9 +48,14 @@ export interface StreamChatParams {
 
 /** POST /api/chat and read the SSE reply. Aborting the signal cancels the job server-side. */
 export async function streamChat(params: StreamChatParams): Promise<void> {
-  const body: Record<string, string> = { message: params.message };
+  const body: Record<string, string | boolean> = { message: params.message };
   if (params.conversationId !== null) {
     body["conversationId"] = params.conversationId;
+  } else if (params.model !== undefined) {
+    body["model"] = params.model;
+  }
+  if (params.think !== undefined) {
+    body["think"] = params.think;
   }
 
   const response = await rawFetch("/api/chat", {
