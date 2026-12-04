@@ -1,3 +1,9 @@
+import {
+  effectiveReserve,
+  type ModelSettingsResolver,
+  type ResolvedModelSettings,
+  type ModelSettingsOverride,
+} from "./model-settings.js";
 import type {
   ChatStreamEvent,
   Conversation,
@@ -175,6 +181,8 @@ export interface ChatServiceOptions {
   readonly numCtx: number;
   /** Tokens kept free for the reply when trimming history. */
   readonly replyReserve: number;
+  /** Per-model context and thinking. Without it, numCtx is used and thinking defaults to off. */
+  readonly resolveSettings?: ModelSettingsResolver | undefined;
   readonly jobTimeoutMs?: number | null | undefined;
   /** Called for unexpected failures only (not for busy, cancelled or missing-model cases). */
   readonly onError?: ((error: unknown, context: ChatErrorContext) => void) | undefined;
@@ -185,6 +193,8 @@ interface AdmitParams {
   readonly request: SendMessageRequest;
   readonly model: string;
   readonly think: boolean;
+  readonly numCtx: number;
+  readonly numPredict: number | undefined;
   readonly messages: readonly ChatMessage[];
   readonly systemPrompt: string | undefined;
   readonly channel: AsyncChannel<ChatStreamEvent>;
@@ -195,6 +205,8 @@ interface RunPlan {
   readonly model: string;
   readonly messages: readonly ChatMessage[];
   readonly think: boolean;
+  readonly numCtx: number;
+  readonly numPredict: number | undefined;
   readonly channel: AsyncChannel<ChatStreamEvent>;
 }
 
@@ -209,6 +221,7 @@ export class DefaultChatService implements ChatService {
   private readonly replyReserve: number;
   private readonly jobTimeoutMs: number | null | undefined;
   private readonly onError: ChatServiceOptions["onError"];
+  private readonly resolveSettings: ModelSettingsResolver | undefined;
   private readonly active = new Map<string, Set<JobHandle<void>>>();
 
   public constructor(options: ChatServiceOptions) {
@@ -232,6 +245,7 @@ export class DefaultChatService implements ChatService {
     this.replyReserve = options.replyReserve;
     this.jobTimeoutMs = options.jobTimeoutMs;
     this.onError = options.onError;
+    this.resolveSettings = options.resolveSettings;
   }
 
   public async start(request: SendMessageRequest): Promise<ChatRun> {
@@ -254,12 +268,13 @@ export class DefaultChatService implements ChatService {
     }
 
     const model = existing?.model ?? request.model ?? this.defaultModel;
-    const think = request.think ?? false;
+    const settings = await this.settingsFor(model, { think: request.think });
+    const { think, numCtx, numPredict } = settings;
     const context = buildContext({
       systemPrompt,
       history: [...toChatHistory(stored), { role: "user", content: request.message }],
-      numCtx: this.numCtx,
-      replyReserve: this.replyReserve,
+      numCtx,
+      replyReserve: effectiveReserve(this.replyReserve, numCtx),
     });
 
     let cancelRun: (reason?: string) => void = () => undefined;
@@ -271,6 +286,8 @@ export class DefaultChatService implements ChatService {
       request,
       model,
       think,
+      numCtx,
+      numPredict,
       messages: context.messages,
       systemPrompt,
       channel,
@@ -374,6 +391,8 @@ export class DefaultChatService implements ChatService {
         model: params.model,
         messages: params.messages,
         think: params.think,
+        numCtx: params.numCtx,
+        numPredict: params.numPredict,
         channel: params.channel,
       };
       const handle = this.queue.enqueue({
@@ -464,7 +483,7 @@ export class DefaultChatService implements ChatService {
         model: plan.model,
         messages: plan.messages,
         think: plan.think,
-        options: { numCtx: this.numCtx },
+        options: { numCtx: plan.numCtx, numPredict: plan.numPredict },
       };
       for await (const event of this.backend.chat(request, context.signal)) {
         switch (event.type) {
@@ -514,6 +533,20 @@ export class DefaultChatService implements ChatService {
   }
 
   /** Asks Ollama what is loaded. If that fails, assume a load so the UI stays patient. */
+  private settingsFor(
+    model: string,
+    override?: ModelSettingsOverride,
+  ): Promise<ResolvedModelSettings> {
+    if (this.resolveSettings !== undefined) {
+      return this.resolveSettings(model, override);
+    }
+    return Promise.resolve({
+      numCtx: this.numCtx,
+      think: override?.think ?? false,
+      numPredict: undefined,
+    });
+  }
+
   private async modelNeedsLoad(model: string): Promise<boolean> {
     try {
       const running = await this.backend.listRunning();

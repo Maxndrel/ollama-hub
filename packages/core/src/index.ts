@@ -31,4 +31,5 @@ export * from "./async-channel.js";
 export * from "./chat-service.js";
 
 export * from "./model-fit.js";
+export * from "./model-settings.js";
 export * from "./agent-runner.js";

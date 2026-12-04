@@ -1,3 +1,8 @@
+import {
+  effectiveReserve,
+  type ModelSettingsResolver,
+  type ResolvedModelSettings,
+} from "./model-settings.js";
 import type { InferenceMetrics, JsonObject, JsonValue, RunStatus } from "@hub/shared";
 import { jsonValueSchema } from "@hub/shared";
 import { AsyncChannel } from "./async-channel.js";
@@ -118,6 +123,8 @@ export interface AgentRunnerOptions {
   readonly numCtx: number;
   /** Tokens kept free for each model reply. */
   readonly replyReserve: number;
+  /** Per-model context and thinking. Without it, numCtx is used and thinking stays off. */
+  readonly resolveSettings?: ModelSettingsResolver | undefined;
   readonly jobTimeoutMs?: number | null | undefined;
   /** IANA zone name added to every agent's system prompt. */
   readonly timeZone?: string | undefined;
@@ -180,6 +187,7 @@ export class AgentRunner {
   private readonly onError: AgentRunnerOptions["onError"];
   private readonly approve: AgentRunnerOptions["approve"];
   private readonly timeZone: string | undefined;
+  private readonly resolveSettings: ModelSettingsResolver | undefined;
   private readonly active = new Map<string, JobHandle<RunOutcome>>();
 
   public constructor(options: AgentRunnerOptions) {
@@ -204,6 +212,7 @@ export class AgentRunner {
     this.onError = options.onError;
     this.approve = options.approve;
     this.timeZone = options.timeZone;
+    this.resolveSettings = options.resolveSettings;
   }
 
   /**
@@ -223,7 +232,8 @@ export class AgentRunner {
       estimateMessageTokens({ role: "user", content: request.input }) +
       (system === undefined ? 0 : estimateMessageTokens(system)) +
       estimateTokens(JSON.stringify(definitions));
-    const budget = this.numCtx - this.replyReserve;
+    const fit = await this.settingsFor(version.model);
+    const budget = fit.numCtx - effectiveReserve(this.replyReserve, fit.numCtx);
     if (fixedTokens > budget) {
       throw new ContextTooLargeError(fixedTokens, budget);
     }
@@ -272,6 +282,13 @@ export class AgentRunner {
         handle.cancel(reason);
       },
     };
+  }
+
+  private settingsFor(model: string): Promise<ResolvedModelSettings> {
+    if (this.resolveSettings !== undefined) {
+      return this.resolveSettings(model);
+    }
+    return Promise.resolve({ numCtx: this.numCtx, think: false, numPredict: undefined });
   }
 
   /** Cancels a queued or running run. Returns false if it is not active. */
@@ -368,7 +385,8 @@ export class AgentRunner {
       { role: "user", content: plan.input },
     ];
     const toolsTokens = estimateTokens(JSON.stringify(plan.definitions));
-    const budget = this.numCtx - this.replyReserve;
+    const settings = await this.settingsFor(version.model);
+    const budget = settings.numCtx - effectiveReserve(this.replyReserve, settings.numCtx);
     const totals = { promptTokens: 0, completionTokens: 0, durationMs: 0 };
 
     for (let step = 1; step <= version.maxSteps; step += 1) {
@@ -384,7 +402,7 @@ export class AgentRunner {
       plan.channel.push({ type: "step", step, maxSteps: version.maxSteps });
 
       const started = performance.now();
-      const turn = await this.modelTurn(plan, messages, context.signal, step);
+      const turn = await this.modelTurn(plan, messages, context.signal, step, settings);
       const modelMs = Math.round(performance.now() - started);
       totals.promptTokens += turn.metrics.promptTokens;
       totals.completionTokens += turn.metrics.completionTokens;
@@ -447,6 +465,7 @@ export class AgentRunner {
     messages: readonly ChatMessage[],
     signal: AbortSignal,
     step: number,
+    settings: ResolvedModelSettings,
   ): Promise<ModelTurn> {
     const { params } = plan.version;
     let content = "";
@@ -459,8 +478,13 @@ export class AgentRunner {
         model: plan.version.model,
         messages: messages.slice(),
         ...(plan.definitions.length > 0 ? { tools: plan.definitions } : {}),
-        think: false,
-        options: { numCtx: this.numCtx, temperature: params.temperature, topP: params.topP },
+        think: settings.think,
+        options: {
+          numCtx: settings.numCtx,
+          numPredict: settings.numPredict,
+          temperature: params.temperature,
+          topP: params.topP,
+        },
       },
       signal,
     );

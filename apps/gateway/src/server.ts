@@ -3,7 +3,12 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { serve } from "@hono/node-server";
 import { OllamaBackend } from "@hub/backends";
-import { AgentRunner, DefaultChatService, InMemoryJobQueue } from "@hub/core";
+import {
+  AgentRunner,
+  DefaultChatService,
+  InMemoryJobQueue,
+  createModelSettingsResolver,
+} from "@hub/core";
 import { pingDatabase, resolveDbPath, setupDatabase } from "@hub/db";
 import {
   ToolRegistry,
@@ -46,6 +51,12 @@ async function main(): Promise<void> {
     requestTimeoutMs: env.OLLAMA_TIMEOUT_MS,
   });
 
+  const resolveSettings = createModelSettingsResolver({
+    settings: database.storage.modelSettings,
+    backend,
+    defaults: { numCtx: env.NUM_CTX, think: false },
+  });
+
   // One lane: matches OLLAMA_NUM_PARALLEL=1, so the GPU never runs two replies at once.
   const queue = new InMemoryJobQueue({
     concurrency: 1,
@@ -60,6 +71,7 @@ async function main(): Promise<void> {
     defaultModel: env.DEFAULT_MODEL,
     numCtx: env.NUM_CTX,
     replyReserve: env.REPLY_RESERVE,
+    resolveSettings,
     onError: (error, context) => {
       logger.error("chat failed unexpectedly", {
         conversationId: context.conversationId,
@@ -94,6 +106,7 @@ async function main(): Promise<void> {
     }),
     numCtx: env.NUM_CTX,
     replyReserve: env.REPLY_RESERVE,
+    resolveSettings,
     jobTimeoutMs: env.JOB_TIMEOUT_MS,
     approve: approvals.handler,
     timeZone: env.HUB_TIME_ZONE ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
