@@ -37,7 +37,7 @@ export function deleteConversation(id: string): Promise<void> {
 export interface StreamChatParams {
   readonly message: string;
   readonly conversationId: string | null;
-  /** Used only when starting a new conversation. */
+  /** On an existing conversation, switches it to this model. */
   readonly model?: string | undefined;
   /** Send true to turn thinking on. Leave out to use the model's default. */
   readonly think?: boolean | undefined;
@@ -51,7 +51,8 @@ export async function streamChat(params: StreamChatParams): Promise<void> {
   const body: Record<string, string | boolean> = { message: params.message };
   if (params.conversationId !== null) {
     body["conversationId"] = params.conversationId;
-  } else if (params.model !== undefined) {
+  }
+  if (params.model !== undefined) {
     body["model"] = params.model;
   }
   if (params.think !== undefined) {

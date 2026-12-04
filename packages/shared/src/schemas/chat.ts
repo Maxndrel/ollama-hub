@@ -8,7 +8,7 @@ export const sendMessageRequestSchema = z.object({
   /** Omit to start a new conversation. */
   conversationId: entityIdSchema.optional(),
   message: z.string().trim().min(1).max(MAX_CHAT_MESSAGE_CHARS),
-  /** Used when starting a new conversation. An existing one keeps its own model. */
+  /** Starts a new conversation on this model. On an existing one, switches it to this model. */
   model: z.string().min(1).max(200).optional(),
   /** Defaults to off: small models burn a lot of time "thinking" on a modest GPU. */
   think: z.boolean().optional(),

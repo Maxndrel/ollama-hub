@@ -267,7 +267,7 @@ export class DefaultChatService implements ChatService {
       systemPrompt = undefined;
     }
 
-    const model = existing?.model ?? request.model ?? this.defaultModel;
+    const model = request.model ?? existing?.model ?? this.defaultModel;
     const settings = await this.settingsFor(model, { think: request.think });
     const { think, numCtx, numPredict } = settings;
     const context = buildContext({
@@ -375,7 +375,10 @@ export class DefaultChatService implements ChatService {
       });
       userMessageId = userMessage.id;
       if (!created) {
-        await this.conversations.update(conversation.id, {});
+        await this.conversations.update(
+          conversation.id,
+          conversation.model === params.model ? {} : { model: params.model },
+        );
       }
 
       params.channel.push({
@@ -404,7 +407,7 @@ export class DefaultChatService implements ChatService {
       });
       return { handle, conversationId: conversation.id };
     } catch (error) {
-      await this.rollback(conversation.id, created, userMessageId);
+      await this.rollback(conversation.id, created, userMessageId, created ? undefined : conversation.model);
       throw error;
     }
   }
@@ -413,12 +416,18 @@ export class DefaultChatService implements ChatService {
     conversationId: string,
     createdConversation: boolean,
     userMessageId: string | undefined,
+    previousModel: string | undefined,
   ): Promise<void> {
     try {
       if (createdConversation) {
         await this.conversations.delete(conversationId);
-      } else if (userMessageId !== undefined) {
-        await this.messages.delete(userMessageId);
+      } else {
+        if (userMessageId !== undefined) {
+          await this.messages.delete(userMessageId);
+        }
+        if (previousModel !== undefined) {
+          await this.conversations.update(conversationId, { model: previousModel });
+        }
       }
     } catch {
       // Best effort: the original error is the one worth reporting.

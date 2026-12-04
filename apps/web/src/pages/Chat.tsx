@@ -143,6 +143,10 @@ export function Chat(): React.ReactNode {
       .then((detail) => {
         if (!cancelled) {
           setMessages(fromStored(detail.messages));
+          const stored = detail.conversation["model"];
+          if (typeof stored === "string") {
+            setModel(stored);
+          }
         }
       })
       .catch((caught: unknown) => {
@@ -382,8 +386,7 @@ export function Chat(): React.ReactNode {
         )}
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-rule px-3 pt-3 text-xs text-slate-300">
-          {conversationId === undefined ? (
-            <label className="flex items-center gap-2">
+          <label className="flex items-center gap-2">
               <span>Model</span>
               <select
                 value={model}
@@ -401,7 +404,6 @@ export function Chat(): React.ReactNode {
                 ))}
               </select>
             </label>
-          ) : null}
           <label className="flex items-center gap-2">
             <input
               type="checkbox"
